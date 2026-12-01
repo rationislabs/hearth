@@ -58,6 +58,7 @@
      --------------------------------------------------------------------- */
   const PLACES = [
     ["Tonight", "/", "what to do, dealt as cards"],
+    ["Together", "/together", "what you both want, and your votes to give"],
     ["Library", "/library", "films and series, what we are part-way through"],
     ["Books", "/books", "the shelf walk"],
     ["Music", "/music", "playlists, tracks, the vibe chart"],

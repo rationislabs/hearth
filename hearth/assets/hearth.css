@@ -1,45 +1,46 @@
 /* Hearth — visual system.
-   Palette recovered from the retired static ledger (backups/static-ledger-*):
-   navy ink, bone text, and three accents that carry data rather than decorate. */
+   Warm charcoal, bone text, one ember accent, and domain colours that carry
+   data rather than decorate. One surface for every page; Newsreader for every
+   title. (The navy "ledger" palette and its per-page tints are retired.) */
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Narrow:wght@600;700&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,400&display=swap');
 
 :root {
-  --ink:    #0A1626;
-  --plate:  #12213A;
-  --plate2: #1E3050;
-  --rule:   #2C456B;
-  --ink2:   #0D1A2C;                /* Radix --gray-2 */
-  --edge:   #35507A;                /* Radix --gray-6 */
-  --bone:   #E8EDF5;
-  --steel:  #B9C6D8;
-  --dim:    #8998B1;                /* 4.5:1 on --plate2 */
-  --mustard:   #F2A93B;
-  --vermilion: #E87668;           /* 4.5:1 as text on --plate2 */
-  --rose:      #D77B9E;           /* likewise */
-  --teal:      #3FB6A8;
+  --ink:    #15110E;
+  --plate:  #1F1813;
+  --plate2: #2A211A;
+  --rule:   #46372B;
+  --ink2:   #19140F;                /* Radix --gray-2 */
+  --edge:   #574537;                /* Radix --gray-6 */
+  --bone:   #F4EBE1;
+  --steel:  #D3C4B5;
+  --dim:    #A28F80;                /* 4.5:1 on --plate2 */
+  --mustard:   #F09A4A;
+  --vermilion: #EC846F;           /* 4.5:1 as text on --plate2 */
+  --rose:      #E08AA6;           /* likewise */
+  --teal:      #55BBA9;
 
   /* Bringhurst-style fourth, 16px base */
   --t0: 1rem; --t1: 1.313rem; --t2: 1.75rem; --t3: 2.375rem; --t4: 3.188rem;
 
   /* Elevation. Shadow means state, not decoration: a surface that never
-     changes state never gets one. On a #0A1626 page a shadow has to be darker
+     changes state never gets one. On a #15110E page a shadow has to be darker
      than the background and carry a 1px light edge, or it reads as blur
      rather than height.
        e1  interactive surface, on hover/focus, with --lift
        e2  genuinely floating: popover, hover card, toast, detached tab strip
        e3  modal dialog and drawer only */
-  --e1: 0 1px 0 rgba(232,237,245,.04), 0 2px 6px rgba(4,9,18,.45);
-  --e2: 0 1px 0 rgba(232,237,245,.06), 0 8px 24px rgba(4,9,18,.55);
-  --e3: 0 1px 0 rgba(232,237,245,.08), 0 18px 48px rgba(4,9,18,.65);
+  --e1: 0 1px 0 rgba(244,235,225,.04), 0 2px 6px rgba(8,5,3,.45);
+  --e2: 0 1px 0 rgba(244,235,225,.06), 0 8px 24px rgba(8,5,3,.55);
+  --e3: 0 1px 0 rgba(244,235,225,.08), 0 18px 48px rgba(8,5,3,.65);
   --lift: translateY(-1px);
   --dur-1: 90ms;    /* hover */
   --dur-2: 160ms;   /* open and close */
   --ease: cubic-bezier(.2,.6,.3,1);
 
   /* Names for three values the file was already repeating by hand. */
-  --plate3: #27395C;                /* hover fill */
+  --plate3: #342920;                /* hover fill */
   --rule-2: color-mix(in srgb, var(--rule) 45%, transparent);  /* hairline */
-  --good:   #5FBE8C;
+  --good:   #74C493;
   /* The only green in the palette, and the only thing it is allowed to mean is
      done: visited, tried, watered, cooked, read. Six pages had that concept and
      no colour for it. */
@@ -53,7 +54,7 @@
   --gray-1: var(--ink);    --gray-2: var(--ink2); --gray-3: var(--plate);
   --gray-4: var(--plate2); --gray-5: var(--rule); --gray-6: var(--edge);
   --gray-11: var(--dim);   --gray-12: var(--bone);
-  --accent-9: var(--mustard); --accent-10: #FFC15E; --accent-11: var(--mustard);
+  --accent-9: var(--mustard); --accent-10: #FFB570; --accent-11: var(--mustard);
   --accent-8: var(--rule);
   --default-font-family: 'Archivo', system-ui, sans-serif;
   --heading-font-family: 'Archivo Narrow', 'Archivo', system-ui, sans-serif;
@@ -115,11 +116,6 @@ body {
 }
 /* display is a Reflex prop in ui.navbar: flex from 62em, a menu below it. */
 .nav-tabs { gap: 0.25rem; align-items: center; min-width: 0; }
-.nav-mark {
-  width: 0.7rem; height: 1.6rem; border-radius: 1px;
-  background: var(--signature, var(--mustard));
-  transition: background var(--dur-2) var(--ease);
-}
 .nav-brand {
   font-family: 'Archivo Narrow', sans-serif; font-weight: 700;
   font-size: 1.25rem; color: var(--bone); letter-spacing: 0.01em;
@@ -132,24 +128,8 @@ body {
               background var(--dur-1) var(--ease);
 }
 .nav-tab:hover { color: var(--bone); background: var(--plate3); }
-/* Today's emoji, ui.daily_emoji. Never shrinks; a phone hides it instead. */
-.nav-emoji { flex: 0 0 auto; white-space: nowrap; font-size: 1.1rem; letter-spacing: 0.1em; }
-/* ui.navbar: the backup warning is its words above a phone, its icon on one. */
-.nav-backup-warning > svg { display: none; }
 .nav-tab.on { color: var(--ink); }
 .nav-tab.on:hover { color: var(--ink); }
-
-/* The phone page menu, ui.navbar. It is portalled to <body>, outside the page's
-   room, so each entry takes its own room class and wears that room's signature
-   as its edge. --scaling is reset because the room classes also set it. */
-.nav-menu .nav-menu-item {
-  --scaling: 1;
-  min-height: 2.6rem; padding-inline: 0.8rem; border-radius: 2px;
-  border-left: 4px solid var(--signature, var(--mustard));
-  font-family: 'Archivo Narrow', sans-serif; font-weight: 700; font-size: 1.05rem;
-  color: var(--bone);
-}
-.nav-menu .nav-menu-item.on { background: var(--signature, var(--mustard)); color: var(--ink); }
 
 /* The one loud element per page. */
 .hero {
@@ -201,7 +181,7 @@ a:hover { color: var(--mustard); }
    its content. */
 .filter-row { display: flex; flex-wrap: wrap; gap: 0.35rem 0.4rem; align-items: center; }
 .filter-stack { display: flex; flex-direction: column; gap: 0.55rem; width: 100%; }
-.filter-stack > * + * { border-top: 1px solid rgba(44,69,107,.35); padding-top: 0.55rem; }
+.filter-stack > * + * { border-top: 1px solid rgba(70,55,43,.35); padding-top: 0.55rem; }
 
 /* Radix paints surface/outline/ghost buttons with the accent, so seven quiet
    actions in a row all came out mustard and the accent marked nothing. Reserve
@@ -224,7 +204,7 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
   white-space: nowrap; color: var(--steel);
   border-bottom: 1px solid var(--rule);
 }
-.rt-TableRow { border-bottom: 1px solid rgba(44,69,107,.3); }
+.rt-TableRow { border-bottom: 1px solid rgba(70,55,43,.3); }
 .rt-TableCell.tnum, .rt-TableCell:has(.tnum) { white-space: nowrap; }
 .rt-TableRowHeaderCell { color: var(--bone); }
 
@@ -375,21 +355,8 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
   .radix-themes .rt-Container { padding: 0.85rem 0.75rem 2.5rem; }
 
   /* The tabs are a menu below 48em (ui.navbar), so the bar only holds the
-     page name, the emoji and the menu button. */
+     page name, who is voting and settings; the tabs are a bar at the bottom. */
   .nav { padding: 0.7rem var(--gutter); gap: 0.6rem; }
-  /* Measured at 390px: page name, both names, settings, the backup warning,
-     five emoji and the menu came to 497px, and the page scrolled sideways.
-     The emoji go and the warning folds to its icon; the names shorten with an
-     ellipsis only where even that is not enough (320px). */
-  .nav-emoji { display: none; }
-  .nav-backup-warning > svg { display: block; }
-  .nav-backup-warning > span { display: none; }
-  .profile-toggle { min-width: 0; }
-  .profile-toggle .rt-Button {
-    display: block; min-width: 0; flex-shrink: 1;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-
   /* No `top: <navbar height>` for the table headers here. Every table sits in
      an overflow-x wrapper, which makes the wrapper the header's sticky box, not
      the page — so the offset only pushed the header down over the first row
@@ -491,11 +458,9 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
 
 /* Room: voice and density. Radix sizes are calc()s over --scaling, so setting
    it on a subtree rescales the components inside it. */
-.room-lobby     { --signature: var(--mustard); --title-face: 'Newsreader';     --scaling: 1.05; }
-.room-media     { --signature: #A1C653;        --title-face: 'Archivo Narrow'; --scaling: 0.95; }
-.room-field     { --signature: #538AC6;        --title-face: 'Archivo Narrow'; --scaling: 1;    }
-.room-private   { --signature: #C653BE;        --title-face: 'Newsreader';     --scaling: 1.05; }
-.room-household { --signature: var(--mustard); --title-face: 'Archivo';        --scaling: 1;    }
+.room-lobby, .room-media, .room-field, .room-private, .room-household {
+  --signature: var(--mustard); --title-face: 'Newsreader'; --scaling: 1;
+}
 
 .room .rt-Heading,
 .room .hero-title,
@@ -626,21 +591,6 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
   .question { font-size: var(--t2); }
 }
 
-/* Two-person verdicts. Markup from verdicts.control.
-
-   Three states, not two: up, either-way and down. A row with nothing recorded
-   shows three outlines, which is what "nobody has said" has to look like if it
-   is to stay distinguishable from "we could go either way". */
-.verdicts button {
-  font-size: 0.7rem; line-height: 1; padding: 0.2rem 0.35rem;
-  border: 1px solid var(--rule-2);
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-}
-.verdicts button:hover { border-color: var(--rule); }
-@media (pointer: coarse) {
-  .verdicts button { min-height: 2rem; min-width: 2.2rem; }
-}
-
 /* ===========================================================================
    BUBBLY.
 
@@ -674,7 +624,6 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
 .filter-row .rt-Button,
 .mood-chip,
 .nav-tab,
-.nav-mark,
 .rt-Badge { border-radius: 999px; }
 
 /* 2. Resting elevation. */
@@ -793,17 +742,155 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* == GENERATED: page ramps. Nothing may be appended after this block by
-   hand — it is rewritten wholesale. Put new rules ABOVE it. ==
-   Page: the surface ramp, one per route. Generated — `python test_theme.py`
-   prints exactly these nine lines. Do not hand-edit; change PAGE_HUES and
-   re-run. */
-.page-lobby { --ink: #0E1137; --ink2: #12153D; --plate: #181B4D; --plate2: #262A64; --plate3: #2F336F; --rule: #373D87; --edge: #424797; }
-.page-library { --ink: #0B1528; --ink2: #0E1A2E; --plate: #12213A; --plate2: #1E3050; --plate3: #26395A; --rule: #2D446D; --edge: #36507C; }
-.page-books { --ink: #2A0B16; --ink2: #2F0E1A; --plate: #3C1322; --plate2: #521F31; --plate3: #5D273B; --rule: #702E46; --edge: #7F3752; }
-.page-music { --ink: #210C2D; --ink2: #260F33; --plate: #301441; --plate2: #432157; --plate3: #4E2A62; --rule: #5D3177; --edge: #6B3A86; }
-.page-dates { --ink: #091721; --ink2: #0B1B26; --plate: #0F2331; --plate2: #1A3344; --plate3: #213C4F; --rule: #27485F; --edge: #2F536D; }
-.page-convo { --ink: #1A0E35; --ink2: #1E113B; --plate: #26174A; --plate2: #372561; --plate3: #402E6C; --rule: #4D3683; --edge: #594093; }
-.page-recipes { --ink: #231109; --ink2: #28150C; --plate: #341B10; --plate2: #47281B; --plate3: #523123; --rule: #633A29; --edge: #714431; }
-.page-household { --ink: #071910; --ink2: #091D13; --plate: #0C2619; --plate2: #143625; --plate3: #1B402E; --rule: #204D36; --edge: #275940; }
-/* == END GENERATED == */
+/* ===========================================================================
+   The shell and the shared pieces: the bar, who is voting, the collections
+   strip, the phone tab bar, votes, Tonight's deck, list rows, the recipe and
+   cook mode, Together. Domain colour (go/cook/ask/play/watch) lives in small
+   marks only, never in a background or a card edge.
+   =========================================================================== */
+:root { --radius: 14px; }
+.room .rt-Heading, .rt-Heading { font-family: 'Newsreader', Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+.room .rt-Heading.rt-r-size-8 { font-size: 2.6rem; line-height: 1.05; }
+.room .block-head { box-shadow: none; padding-bottom: 0; }
+
+/* -- The bar. Brand, four tabs, who is voting, settings. -------------------- */
+.nav { background: color-mix(in srgb, var(--ink) 88%, transparent);
+       backdrop-filter: blur(10px); box-shadow: none;
+       border-bottom: 1px solid var(--rule-2); margin-bottom: 0.25rem; }
+.nav-brand { font-family: 'Newsreader', serif; font-weight: 400; font-size: 1.5rem;
+             letter-spacing: -0.01em; color: var(--bone); margin-right: 1rem; }
+.nav-tabs { display: flex; gap: 0.15rem; }
+.nav-tab { font-family: 'Archivo', sans-serif; font-weight: 500; font-size: 0.95rem;
+           color: var(--dim); padding: 0.45rem 0.9rem; border-radius: 999px; }
+.nav-tab.on { background: var(--plate3); color: var(--bone); }
+.nav-tab.on:hover { color: var(--bone); }
+.nav-settings { position: relative; color: var(--dim); display: inline-flex; padding: 0.35rem; }
+.nav-settings:hover { color: var(--bone); }
+.nav-dot { position: absolute; top: 0.2rem; right: 0.15rem; width: 0.5rem; height: 0.5rem;
+           border-radius: 50%; background: var(--vermilion);
+           box-shadow: 0 0 0 2px var(--ink); }
+
+.me-chip { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;
+           background: var(--plate2); border: 1px solid var(--rule-2); color: var(--bone);
+           border-radius: 999px; padding: 0.2rem 0.7rem 0.2rem 0.2rem; font: inherit;
+           font-size: 0.9rem; transition: border-color var(--dur-1) var(--ease); }
+.me-chip:hover { border-color: var(--mustard); }
+.me-dot { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+          background: var(--mustard); color: var(--ink); font-weight: 700; font-size: 0.8rem; }
+.me-swap { color: var(--dim); }
+
+/* Collections: one strip, six shelves. */
+.strip { display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none;
+         padding: 0.1rem 0 0.4rem; width: 100%; }
+.strip-item { color: var(--dim); font-size: 0.9rem; padding: 0.3rem 0.8rem; white-space: nowrap;
+              border-radius: 999px; border: 1px solid var(--rule-2); }
+.strip-item:hover { color: var(--bone); border-color: var(--rule); }
+.strip-item.on { color: var(--ink); background: var(--bone); border-color: var(--bone); }
+
+/* Phone: tabs move to the thumb. */
+.tabbar { display: none; }
+@media (max-width: 767.98px) {
+  .nav-tabs, .me-name { display: none; }
+  .me-chip { padding: 0.2rem; }
+  .me-swap { display: none; }
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed;
+            left: 0; right: 0; bottom: 0; z-index: 45;
+            background: color-mix(in srgb, var(--ink) 92%, transparent);
+            backdrop-filter: blur(10px); border-top: 1px solid var(--rule-2);
+            padding: 0.35rem 0 calc(0.35rem + env(safe-area-inset-bottom)); }
+  .tabbar-item { display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
+                 color: var(--dim); font-size: 0.7rem; padding: 0.3rem 0; min-height: 2.75rem; }
+  .tabbar-item.on { color: var(--mustard); }
+  body { padding-bottom: 4.5rem; }
+  .toast { bottom: 5rem; }
+  .room .rt-Heading.rt-r-size-8 { font-size: 2rem; }
+}
+
+/* -- Buttons: one primary, warm. ------------------------------------------- */
+.btn-primary, .btn-yes { background: var(--mustard) !important; color: var(--ink) !important; font-weight: 600; }
+
+/* -- Votes. Your three, their initial, and a match. ------------------------ */
+.verdicts { flex-wrap: nowrap; }
+/* The library table is fixed-width: "match" drops under the buttons rather than over the title. */
+.lib-table .verdicts { flex-wrap: wrap; }
+.vote-btn { all: unset; box-sizing: border-box; display: grid; place-items: center; cursor: pointer;
+            width: 1.9rem; height: 1.9rem; border-radius: 50%; font-size: 0.7rem;
+            border: 1px solid var(--rule); color: var(--dim);
+            transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+.vote-btn:hover { border-color: var(--steel); color: var(--bone); }
+.vote-btn:focus-visible { outline: 2px solid var(--mustard); outline-offset: 2px; }
+.vote-btn[data-vote="up"][data-on="1"]   { background: var(--good); border-color: var(--good); color: var(--ink); }
+.vote-btn[data-vote="mid"][data-on="1"]  { background: var(--steel); border-color: var(--steel); color: var(--ink); }
+.vote-btn[data-vote="down"][data-on="1"] { background: var(--vermilion); border-color: var(--vermilion); color: var(--ink); }
+.vote-pill { display: inline-flex; align-items: center; gap: 0.15rem; height: 1.5rem; padding: 0 0.45rem;
+             border-radius: 999px; font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+             border: 1px dashed var(--rule); color: var(--dim); }
+.vote-pill[data-vote="up"]   { border: 1px solid var(--good); color: var(--good); }
+.vote-pill[data-vote="mid"]  { border: 1px solid var(--rule); color: var(--steel); }
+.vote-pill[data-vote="down"] { border: 1px solid var(--vermilion); color: var(--vermilion); }
+.vote-match { font-size: 0.72rem; font-weight: 700; color: var(--ink); background: var(--good);
+              border-radius: 999px; padding: 0.15rem 0.5rem; letter-spacing: 0.02em; }
+@media (pointer: coarse) { .vote-btn { width: 2.4rem; height: 2.4rem; } }
+
+/* -- Tonight. Five equal cards. -------------------------------------------- */
+.deck { display: grid; gap: 1rem; width: 100%;
+        grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); }
+.tonight-card { border: 1px solid var(--rule-2);
+                border-radius: var(--radius); background: var(--plate); min-height: 14rem;
+                box-shadow: none; }
+.tonight-card:hover { box-shadow: var(--e1); }
+.kind-word { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.card-title { font-family: 'Newsreader', serif; font-size: 1.45rem; line-height: 1.15; color: var(--bone); }
+.card-detail { color: var(--dim); }
+.card-do { color: var(--ink) !important; font-weight: 600; }
+.card-another { color: var(--dim) !important; margin: 0 !important; }
+.card-another:hover { color: var(--bone) !important; }
+.mood-chip { background: transparent; }
+.quiet-filters { color: var(--dim); }
+.quiet-filters .rt-SelectTrigger { color: var(--steel); width: auto !important; }
+.quiet-filters { width: auto !important; }
+.fold { width: 100%; border-top: 1px solid var(--rule-2); padding-top: 0.75rem; }
+.fold > summary { cursor: pointer; color: var(--steel); font-family: 'Newsreader', serif;
+                  font-size: 1.2rem; list-style: none; padding: 0.25rem 0; }
+.fold > summary::before { content: "+ "; color: var(--dim); }
+.fold[open] > summary::before { content: "– "; }
+.fold[open] > summary { margin-bottom: 0.75rem; }
+
+/* -- Lists instead of tables. ---------------------------------------------- */
+.item-list { width: 100%; border-top: 1px solid var(--rule-2); }
+.item-row { display: flex; gap: 1.5rem; align-items: center; padding: 1rem 0.25rem;
+            border-bottom: 1px solid var(--rule-2); }
+.item-main { flex: 1 1 auto; min-width: 0; }
+.item-side { flex: 0 0 auto; }
+.item-name { font-family: 'Newsreader', serif; font-size: 1.35rem; line-height: 1.2; color: var(--bone); }
+.item-name:hover { color: var(--mustard); }
+.item-desc { color: var(--steel); max-width: 65ch; display: -webkit-box; -webkit-line-clamp: 2;
+             -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 767.98px) {
+  .item-row { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+}
+
+/* -- Recipe. ------------------------------------------------------------- */
+.ingredient { display: flex; gap: 0.6rem; align-items: baseline; cursor: pointer; padding: 0.2rem 0; }
+.ingredient input { accent-color: var(--good); }
+.ingredient:has(input:checked) span { color: var(--dim); text-decoration: line-through; }
+.steps { list-style: decimal; margin: 0; padding-left: 1.3rem; display: grid; gap: 0.75rem; max-width: 62ch; line-height: 1.6; }
+.steps li::marker { color: var(--mustard); font-weight: 700; }
+.cook-mode { position: fixed; inset: 0; z-index: 80; background: var(--ink);
+             display: flex; flex-direction: column; gap: 1.5rem;
+             padding: max(1.25rem, 4vh) var(--gutter); }
+.cook-name { font-family: 'Newsreader', serif; font-size: 1.25rem; color: var(--steel); }
+.cook-step { font-family: 'Newsreader', serif; font-size: clamp(1.9rem, 5vw, 3.4rem); line-height: 1.25;
+             color: var(--bone); flex: 1; max-width: 30ch; text-wrap: pretty; }
+
+/* -- Together. ----------------------------------------------------------- */
+.queue-card { width: 100%; max-width: 40rem; background: var(--plate); border-radius: var(--radius);
+              border: 1px solid var(--rule-2);
+              padding: 1.5rem 1.75rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.queue-title { font-family: 'Newsreader', serif; font-weight: 400; font-size: 2.2rem;
+               line-height: 1.1; margin: 0; color: var(--bone); }
+.match-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.6rem; }
+.match-row { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.8rem 1rem;
+             background: var(--plate); border-radius: 10px; border: 1px solid var(--rule-2); }
+.match-row:hover { background: var(--plate2); }
+.match-name { font-family: 'Newsreader', serif; font-size: 1.2rem; color: var(--bone); }

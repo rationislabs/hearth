@@ -513,7 +513,7 @@ def _vibe_chart() -> rx.Component:
                 width="100%", align="end",
             ),
             rx.recharts.bar_chart(
-                rx.recharts.bar(data_key="n", fill="#F2A93B", radius=2,
+                rx.recharts.bar(data_key="n", fill="#F09A4A", radius=2,
                                 bar_size=13),
                 rx.recharts.x_axis(type_="number", tick_line=False,
                                    axis_line=False),

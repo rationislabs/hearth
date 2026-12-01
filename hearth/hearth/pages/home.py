@@ -444,6 +444,13 @@ class HomeState(rx.State):
         return HomeState.load
 
     @rx.event
+    def reshuffle(self, kind: str):
+        """Swap one card and keep the other four: the evening is usually right
+        except for one thing."""
+        self._card_seeds = {**self._card_seeds, kind: self._card_seeds.get(kind, 0) + 1}
+        return HomeState.load
+
+    @rx.event
     def done(self, kind: str):
         """Close the loop. Each card writes to the same table its own page uses,
         so the record is one thing, not a copy."""
@@ -496,55 +503,46 @@ KIND_WORD = {"place": "go", "cook": "cook", "ask": "ask", "play": "play",
              "watch": "watch"}
 
 
-def _card(c: rx.Var, big: bool = False) -> rx.Component:
+def _card(c: rx.Var) -> rx.Component:
+    """Five equal cards. The place card used to be twice the size, which spent
+    a third of the screen on one museum name; the evening is all five."""
     hue = KIND_HUE_VAR(c.kind)
     return rx.box(
         rx.vstack(
             rx.hstack(
-                rx.text(KIND_WORD_VAR(c.kind), size="1",
-                        style={"color": hue, "fontFamily": "'Archivo Narrow', sans-serif",
-                               "fontWeight": "700", "letterSpacing": "0.04em"}),
+                rx.el.span(KIND_WORD_VAR(c.kind), class_name="kind-word",
+                           style={"color": hue}),
                 rx.spacer(),
                 rx.cond(c.meta != "",
                         rx.text(c.meta, size="1", class_name="tnum",
-                                style={"color": "var(--steel)"}),
+                                style={"color": "var(--dim)"}),
                         rx.fragment()),
                 width="100%", align="center",
             ),
             rx.cond(
                 c.empty,
-                rx.text(c.title, size="4",
-                        style={"color": "var(--steel)", "fontFamily": "Newsreader, serif"}),
-                rx.link(
-                    rx.text(c.title,
-                            style={"fontFamily": "Newsreader, serif",
-                                   "fontWeight": "400", "lineHeight": "1.15",
-                                   "color": "var(--bone)",
-                                   "fontSize": "1.9rem" if big else "1.25rem"}),
-                    href=c.href, is_external=False, underline="none",
-                ),
+                rx.text(c.title, class_name="card-title",
+                        style={"color": "var(--dim)"}),
+                rx.link(rx.text(c.title, class_name="card-title"),
+                        href=c.href, is_external=False, underline="none"),
             ),
-            rx.text(c.detail, size="1",
-                    style={"color": "var(--dim)", "maxWidth": "52ch"}),
+            rx.text(c.detail, size="1", class_name="card-detail"),
             rx.spacer(),
             rx.hstack(
                 rx.button(c.verb, on_click=HomeState.done(c.kind), size="2",
-                          disabled=c.empty,
-                          style={"background": hue, "color": "var(--ink)",
-                                 "fontWeight": "700"}),
-                rx.link(rx.text("see all", size="1",
-                                style={"color": "var(--dim)"}),
-                        href=c.href, underline="none"),
-                spacing="3", align="center",
+                          disabled=c.empty, class_name="card-do",
+                          style={"background": hue}),
+                rx.spacer(),
+                rx.icon_button(rx.icon("shuffle", size=15), size="2", variant="ghost",
+                               on_click=HomeState.reshuffle(c.kind),
+                               aria_label="Deal another", title="Deal another",
+                               disabled=c.empty, class_name="card-another"),
+                spacing="3", align="center", width="100%",
             ),
             spacing="2", align="start", height="100%", width="100%",
         ),
-        # Only the things that vary stay inline. Everything static moved to
-        # .tonight-card, because an inline style beats the stylesheet and this
-        # card was the one surface no theme could reach.
         class_name="tonight-card",
-        style={"borderLeft": f"3px solid {hue}",
-               "minHeight": "12rem" if big else "10.5rem"},
+        style={"--kind": hue},
         width="100%",
     )
 
@@ -586,7 +584,7 @@ def _outfit_section() -> rx.Component:
 
     return rx.vstack(
         rx.hstack(
-            rx.heading("What to wear", size="5", as_="h2", class_name="block-head"),
+            rx.fragment(),
             rx.spacer(),
             rx.cond(HomeState.outfit_note != "",
                     rx.text(HomeState.outfit_note, size="1",
@@ -637,68 +635,57 @@ def page() -> rx.Component:
             navbar("/"),
             rx.hstack(
                 rx.vstack(
-                    rx.heading(HomeState.headline, size="8",
-                               style={"fontFamily": "Newsreader, serif",
-                                      "fontWeight": "400"}),
+                    rx.heading(HomeState.headline, size="8"),
                     rx.text(HomeState.scale_line, size="1", class_name="tnum",
                             style={"color": "var(--dim)"}),
                     spacing="1", align="start",
                 ),
                 rx.spacer(),
-                rx.button("Deal again", on_click=HomeState.deal, size="3",
-                          variant="surface"),
+                rx.button(rx.icon("shuffle", size=16), "Deal again",
+                          on_click=HomeState.deal, size="3", variant="surface"),
                 width="100%", align="end",
             ),
             rx.hstack(
                 rx.foreach(HomeState.moods, _mood_chip),
+                spacing="2", align="center", wrap="wrap",
+                class_name="filter-row", width="100%",
+            ),
+            rx.hstack(
                 rx.cond(HomeState.has_home,
                         rx.select(RADII, value=HomeState.radius_label,
-                                  on_change=HomeState.set_radius, size="2",
-                                  width="7.5rem")),
+                                  on_change=HomeState.set_radius, size="1",
+                                  variant="ghost")),
                 rx.select(HomeState.city_options, value=HomeState.city_label,
-                          on_change=HomeState.set_city, size="2",
-                          width="10rem"),
+                          on_change=HomeState.set_city, size="1", variant="ghost"),
+                rx.button(rx.cond(HomeState.include_spicy,
+                                  "spicy games on", "spicy games off"),
+                          size="1", variant="ghost",
+                          on_click=HomeState.toggle_spicy,
+                          style={"margin": "0",
+                                 "color": rx.cond(HomeState.include_spicy,
+                                                  "var(--rose)", "var(--dim)")}),
                 rx.cond(
                     (HomeState.coverage != "") & HomeState.has_home,
                     rx.text(HomeState.coverage, size="1",
                             style={"color": "var(--dim)"}),
                     rx.fragment(),
                 ),
-                rx.button(rx.cond(HomeState.include_spicy,
-                                  "spicy games on", "spicy games off"),
-                          size="2", variant="ghost",
-                          on_click=HomeState.toggle_spicy,
-                          style={"margin": "0",
-                                 "color": rx.cond(HomeState.include_spicy,
-                                                  "var(--rose)", "var(--dim)")}),
-                spacing="2", align="center", wrap="wrap",
-                class_name="filter-row", width="100%",
+                spacing="3", align="center", wrap="wrap", class_name="quiet-filters",
             ),
             notice_toast(HomeState.notice),
-            _card(HomeState.cards[0], big=True),
-            rx.grid(
-                _card(HomeState.cards[1]),
-                _card(HomeState.cards[2]),
-                _card(HomeState.cards[3]),
-                _card(HomeState.cards[4]),
-                columns={"initial": "1", "sm": "2", "lg": "4"},
-                spacing="4", width="100%",
-            ),
-            _outfit_section(),
-            GL.section(),
+            rx.box(*[_card(HomeState.cards[i]) for i in range(5)], class_name="deck"),
             rx.cond(
                 HomeState.has_recent,
                 rx.vstack(
-                    rx.text("Lately", size="2",
-                            style={"fontFamily": "'Archivo Narrow', sans-serif",
-                                   "fontWeight": "700", "color": "var(--steel)"}),
+                    rx.heading("Lately", size="4", as_="h2"),
                     rx.foreach(HomeState.recent, _log_line),
                     spacing="1", align="start", width="100%",
-                    style={"borderTop": "1px solid var(--rule)",
-                           "paddingTop": "1rem", "marginTop": "0.5rem"},
                 ),
                 rx.fragment(),
             ),
+            rx.el.details(rx.el.summary("What to wear"), _outfit_section(),
+                          class_name="fold"),
+            rx.el.details(rx.el.summary("Photos"), GL.section(), class_name="fold"),
             spacing="4", width="100%", align="start",
         ),
         size="4",

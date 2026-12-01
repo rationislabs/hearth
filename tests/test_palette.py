@@ -51,7 +51,7 @@ def run(*queries):
 
 def test_empty_query_lists_everything_in_order():
     assert run("")[0][0] == "Tonight"
-    assert len(run("")[0]) == 13
+    assert len(run("")[0]) == 14
 
 
 def test_subsequence_beats_substring():
@@ -106,7 +106,7 @@ def test_every_target_is_a_real_route():
     src = KEYS.read_text()
     block = src[src.index("const PLACES = ["):src.index("];", src.index("const PLACES = ["))]
     hrefs = [ln.split('"')[3] for ln in block.split("\n") if ln.strip().startswith('["')]
-    known = set(ui.PAGE_TINTS) | {"/meal-plan", "/recipes/[slug]"}
+    known = set(ui.ROOMS)
     for h in hrefs:
         assert h.split("#")[0] in known, f"{h} is not a registered route"
 

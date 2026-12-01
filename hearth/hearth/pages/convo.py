@@ -28,13 +28,13 @@ DEPTHS = ["light", "medium", "deep"]
 DEPTH_HUE = {"light": "var(--teal)", "medium": "var(--mustard)",
              "deep": "var(--vermilion)"}
 AUD_HUE = {
-    "new-people": "#3FB6A8", "dating": "#E87668", "couples": "var(--rose)",
-    "friends": "#F2A93B", "life": "#8A7DD8", "love": "#E87668",
-    "self": "#B9C6D8", "long-distance": "var(--rose)", "childhood": "#F2A93B",
+    "new-people": "#55BBA9", "dating": "#EC846F", "couples": "var(--rose)",
+    "friends": "#F09A4A", "life": "#8A7DD8", "love": "#EC846F",
+    "self": "#D3C4B5", "long-distance": "var(--rose)", "childhood": "#F09A4A",
     "philosophy": "#8A7DD8",
-    "journal": "#3FB6A8", "funny": "#3FB6A8",
-    "would-you-rather": "#8998B1", "never-have-i-ever": "#8998B1",
-    "this-or-that": "#8998B1",
+    "journal": "#55BBA9", "funny": "#55BBA9",
+    "would-you-rather": "#A28F80", "never-have-i-ever": "#A28F80",
+    "this-or-that": "#A28F80",
 }
 
 

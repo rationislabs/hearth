@@ -61,35 +61,35 @@ def build_map(rows: list[dict], centre: tuple[float, float] | None) -> tuple[str
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <style>
-  html,body,#map{height:100%;margin:0;background:#0A1626}
-  .leaflet-container{background:#0A1626;font-family:Archivo,system-ui,sans-serif}
+  html,body,#map{height:100%;margin:0;background:#15110E}
+  .leaflet-container{background:#15110E;font-family:Archivo,system-ui,sans-serif}
   /* CARTO's dark basemap now needs an API key and watermarks every tile, so
      these are plain OpenStreetMap tiles, inverted. Only the tile pane is
      filtered, so pins and popups keep their real colours. */
   .leaflet-tile-pane{filter:invert(1) hue-rotate(185deg) brightness(.78)
                             contrast(.92) saturate(.55)}
-  .leaflet-control-attribution{background:#12213A!important;color:#8998B1!important}
-  .leaflet-control-attribution a{color:#B9C6D8!important}
-  .leaflet-popup-content-wrapper{background:#12213A;color:#E8EDF5;border-radius:2px}
-  .leaflet-popup-tip{background:#12213A}
-  .leaflet-popup-content a{color:#F2A93B}
+  .leaflet-control-attribution{background:#1F1813!important;color:#A28F80!important}
+  .leaflet-control-attribution a{color:#D3C4B5!important}
+  .leaflet-popup-content-wrapper{background:#1F1813;color:#F4EBE1;border-radius:2px}
+  .leaflet-popup-tip{background:#1F1813}
+  .leaflet-popup-content a{color:#F09A4A}
   /* MarkerCluster.Default.css is deliberately not loaded: it ships green,
      yellow and blue blobs that mean nothing here and collide with the three
      accents that do carry meaning. */
-  .cl{background:#12213A;border:1px solid #F2A93B;color:#E8EDF5;border-radius:2px;
+  .cl{background:#1F1813;border:1px solid #F09A4A;color:#F4EBE1;border-radius:2px;
       font:600 11px Archivo,system-ui,sans-serif;text-align:center;
-      line-height:28px;box-shadow:0 2px 6px rgba(4,9,18,.55)}
-  .cl-done{border-color:#5FBE8C}
+      line-height:28px;box-shadow:0 2px 6px rgba(8,5,3,.55)}
+  .cl-done{border-color:#74C493}
 </style></head><body><div id="map"></div><script>
 const pins = __PINS__, home = __HOME__;
 const map = L.map('map', {scrollWheelZoom:true}).setView(home || [20,0], home ? 9 : 2);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution:'&copy; OpenStreetMap contributors', maxZoom:19}).addTo(map);
-if (home) L.circleMarker(home, {radius:7,color:'#E8EDF5',weight:2,fillColor:'#E8EDF5',
+if (home) L.circleMarker(home, {radius:7,color:'#F4EBE1',weight:2,fillColor:'#F4EBE1',
   fillOpacity:1}).addTo(map).bindPopup('Home');
 // Visited was drawn dim grey, which read as "faded out" rather than "been
 // there". Green is the one colour in this app that means done.
-const DONE = '#5FBE8C', TODO = '#F2A93B';
+const DONE = '#74C493', TODO = '#F09A4A';
 // Names come from Takeout and OpenStreetMap: text nodes only, never markup.
 function popup(p) {
   const d = document.createElement('div'), b = document.createElement('b');
@@ -1158,7 +1158,7 @@ def _filter_drawer() -> rx.Component:
             ),
             rx.drawer.portal(
                 rx.drawer.overlay(
-                    style={"background": "rgba(4,9,18,.65)", "zIndex": "50"}),
+                    style={"background": "rgba(8,5,3,.65)", "zIndex": "50"}),
                 rx.drawer.content(
                     rx.vstack(
                         rx.drawer.handle(

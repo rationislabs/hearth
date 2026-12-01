@@ -296,6 +296,8 @@ class RecipeState(rx.State):
     draft_ingredients: str = ""
     draft_steps: str = ""
     editing: bool = False
+    cook_mode: bool = False
+    cook_step: int = 0
 
     # planner
     week_offset: int = 0
@@ -330,6 +332,13 @@ class RecipeState(rx.State):
                     "servings": str(r.servings or ""),
                     "description": r.description or "",
                     "minutes_raw": str(r.total_minutes or ""),
+                    # One line instead of four mostly-empty columns.
+                    "meta": " · ".join(x for x in (
+                        fmt_minutes(r.total_minutes),
+                        ", ".join(sorted(by_recipe.get(r.id, []))),
+                        f"cooked {len(dates)}×, last {dates[-1].strftime('%-d %b')}"
+                        if dates else "not cooked yet",
+                        f"{r.rating}/10" if r.rating else "") if x),
                 })
         self._recipes = sorted(rows, key=lambda x: x["name"].lower())
         self._read_verdicts()
@@ -365,6 +374,13 @@ class RecipeState(rx.State):
                     # scale goes past 5, so this is the number out of ten.
                     "stars": f"{r.rating}/10" if r.rating else "",
                 "cooked": str(n),
+                # Only the parts that exist: "35m · · cooked 0x" was two
+                # separators around a missing rating.
+                "meta": " · ".join(x for x in (
+                    f"{r.servings} servings" if r.servings else "",
+                    fmt_minutes(r.total_minutes),
+                    f"{r.rating}/10" if r.rating else "",
+                    f"cooked {n}×" if n else "not cooked yet") if x),
             }
             self.cur_ingredients = [i.line for i in sorted(ings, key=lambda x: x.sort_order)]
             self.cur_steps = [x.text for x in sorted(steps, key=lambda x: x.sort_order)]
@@ -426,6 +442,34 @@ class RecipeState(rx.State):
     @rx.event
     def set_draft_steps(self, v: str):
         self.draft_steps = v
+
+    @rx.event
+    def start_cooking(self):
+        self.cook_mode, self.cook_step = True, 0
+        # The screen stays on while you cook; native, and a no-op where absent.
+        return rx.call_script("navigator.wakeLock && navigator.wakeLock.request('screen')"
+                              ".then(l => window.__hearthLock = l).catch(() => {})")
+
+    @rx.event
+    def stop_cooking(self):
+        self.cook_mode = False
+        return rx.call_script("window.__hearthLock && window.__hearthLock.release()")
+
+    @rx.event
+    def step_by(self, n: int):
+        self.cook_step = max(0, min(len(self.cur_steps) - 1, self.cook_step + n))
+
+    @rx.var
+    def cook_step_text(self) -> str:
+        return self.cur_steps[self.cook_step] if self.cur_steps else "No steps saved."
+
+    @rx.var
+    def cook_step_label(self) -> str:
+        return f"Step {self.cook_step + 1} of {max(1, len(self.cur_steps))}"
+
+    @rx.var
+    def cook_last(self) -> bool:
+        return self.cook_step >= len(self.cur_steps) - 1
 
     @rx.event
     def toggle_editing(self):
@@ -840,12 +884,38 @@ def _row(r: rx.Var) -> rx.Component:
     )
 
 
+def _item(r: rx.Var) -> rx.Component:
+    """One recipe as a line you can read: name, one line of facts, what it is,
+    and on the right your vote and the one action. Rating and notes live on
+    the recipe; the table is still there behind Edit."""
+    return rx.box(
+        rx.vstack(
+            rx.link(r["name"], href=f"/recipes/{r['slug']}", underline="none",
+                    class_name="item-name"),
+            rx.text(r["meta"], size="1", class_name="tnum",
+                    style={"color": "var(--dim)"}),
+            rx.cond(r["description"] != "",
+                    rx.text(r["description"], size="2", class_name="item-desc"),
+                    rx.fragment()),
+            spacing="1", align="start", class_name="item-main",
+        ),
+        rx.hstack(
+            V.control({p: r[f"verdict_{p}"] for p in V.PEOPLE},
+                      lambda person, value: RecipeState.set_verdict(r["id"], person, value)),
+            rx.button("Cooked it", on_click=RecipeState.log_cooked(r["slug"]),
+                      size="1", variant="surface"),
+            spacing="3", align="center", class_name="item-side",
+        ),
+        class_name="item-row",
+    )
+
+
 def index() -> rx.Component:
     from ..core.ui import ACCENT, chip, choice_row, navbar, pager
     return rx.container(
         rx.vstack(
             navbar("/recipes"),
-            rx.hstack(rx.heading("Recipes", size="7"), rx.spacer(), _subnav("/recipes"),
+            rx.hstack(rx.heading("Recipes", size="8"), rx.spacer(), _subnav("/recipes"),
                       width="100%", align="end"),
             rx.hstack(
                 rx.input(placeholder="Recipe URL — imports ingredients and steps",
@@ -869,10 +939,6 @@ def index() -> rx.Component:
                          on_change=RecipeState.set_search, width="16rem"),
                 rx.spacer(),
                 rx.text(RecipeState.page_label, size="1", color_scheme="gray"),
-                rx.button("Prev", on_click=RecipeState.prev_page, size="1", variant="outline",
-                          disabled=RecipeState.page == 0),
-                rx.button("Next", on_click=RecipeState.next_page, size="1", variant="outline",
-                          disabled=RecipeState.page >= RecipeState.last_page),
                 width="100%", align="center",
             ),
             choice_row("cooked", RecipeState.tried_filter, RecipeState.set_tried,
@@ -884,21 +950,54 @@ def index() -> rx.Component:
                                           RecipeState.toggle_tag(t))),
                 wrap="wrap", spacing="1",
             ),
-            rx.box(
-                rx.table.root(
-                    rx.table.header(rx.table.row(*[
-                        rx.table.column_header_cell(x) for x in
-                        ("Us", "Name", "Tags", "Time", "Cooked", "Last", "Rating", "Notes",
-                         "Description", "")])),
-                    rx.table.body(rx.foreach(RecipeState.page_rows, _row)),
-                    variant="surface", size="1",
+            rx.cond(
+                RecipeState.edit_mode,
+                # Bulk editing is a table's job, so Edit still opens one.
+                rx.box(
+                    rx.table.root(
+                        rx.table.header(rx.table.row(*[
+                            rx.table.column_header_cell(x) for x in
+                            ("Us", "Name", "Tags", "Time", "Cooked", "Last", "Rating", "Notes",
+                             "Description", "")])),
+                        rx.table.body(rx.foreach(RecipeState.page_rows, _row)),
+                        variant="surface", size="1",
+                    ),
+                    width="100%", overflow_x="auto",
                 ),
-                width="100%", overflow_x="auto",
+                rx.box(rx.foreach(RecipeState.page_rows, _item), class_name="item-list"),
             ),
-            pager(RecipeState),
+            rx.cond(RecipeState.last_page > 0, pager(RecipeState), rx.fragment()),
             spacing="4", width="100%",
         ),
         size="4", padding="1.5rem",
+    )
+
+
+def _cook_mode() -> rx.Component:
+    """One step at a time, big enough to read from the hob, screen kept on."""
+    return rx.box(
+        rx.hstack(
+            rx.text(RecipeState.cur["name"], class_name="cook-name"),
+            rx.spacer(),
+            rx.icon_button(rx.icon("x"), on_click=RecipeState.stop_cooking, size="3",
+                           variant="ghost", aria_label="Stop cooking"),
+            width="100%", align="center",
+        ),
+        rx.text(RecipeState.cook_step_label, size="2", class_name="tnum",
+                style={"color": "var(--dim)"}),
+        rx.text(RecipeState.cook_step_text, class_name="cook-step"),
+        rx.hstack(
+            rx.button("Back", on_click=RecipeState.step_by(-1), size="4",
+                      variant="surface", disabled=RecipeState.cook_step == 0),
+            rx.cond(RecipeState.cook_last,
+                    rx.button("Done, we cooked it", size="4", class_name="btn-primary",
+                              on_click=[RecipeState.log_cooked(RecipeState.cur["slug"]),
+                                        RecipeState.stop_cooking]),
+                    rx.button("Next", on_click=RecipeState.step_by(1), size="4",
+                              class_name="btn-primary")),
+            spacing="3", width="100%", justify="between",
+        ),
+        class_name="cook-mode", role="dialog", aria_label="Cook mode",
     )
 
 
@@ -915,49 +1014,46 @@ def detail() -> rx.Component:
                         rx.spacer(), _subnav(""),
                         width="100%", align="center",
                     ),
-                    rx.heading(RecipeState.cur["name"], size="7"),
+                    rx.heading(RecipeState.cur["name"], size="8"),
+                    rx.text(RecipeState.cur["meta"], size="2", class_name="tnum",
+                            style={"color": "var(--dim)"}),
                     rx.hstack(
-                        rx.text(f"{RecipeState.cur['servings']} servings", size="1"),
-                        rx.text("·", color_scheme="gray"),
-                        rx.text(RecipeState.cur["time"], size="1"),
-                        rx.text("·", color_scheme="gray"),
-                        rx.text(RecipeState.cur["stars"], size="1", color_scheme=ACCENT),
-                        rx.text("·", color_scheme="gray"),
-                        rx.text(f"cooked {RecipeState.cur['cooked']}x", size="1"),
-                        rx.spacer(),
+                        rx.cond(RecipeState.cur_steps,
+                                rx.button(rx.icon("chef-hat", size=16), "Start cooking",
+                                          on_click=RecipeState.start_cooking, size="3",
+                                          class_name="btn-primary"),
+                                rx.fragment()),
                         rx.button("Cooked it",
                                   on_click=RecipeState.log_cooked(RecipeState.cur["slug"]),
-                                  size="1", variant="soft"),
-                        rx.button(rx.cond(RecipeState.editing, "Done", "Edit"),
-                                  on_click=RecipeState.toggle_editing,
-                                  size="1", variant="outline"),
-                        width="100%", align="center", spacing="2", wrap="wrap",
-                    ),
-                    rx.hstack(
-                        # Was five rx.foreach buttons. foreach hands the lambda a
-                        # Var, not a Python int, so rate() received a Var and no
-                        # rating ever persisted — 0 of 6 recipes were rated. This
-                        # is the same input shops.py uses, and the scale is 1-10
-                        # to match it.
-                        rx.input(default_value=RecipeState.cur["rating"],
-                                 size="1", width="4rem", type="number",
-                                 min=1, max=10, placeholder="1-10",
-                                 key=RecipeState.cur["slug"],
-                                 on_blur=RecipeState.set_inline(
-                                     RecipeState.cur["id"], "rating")),
-                        rx.text("rate 1-10", size="1", color_scheme="gray"),
+                                  size="3", variant="surface"),
                         rx.spacer(),
                         rx.cond(RecipeState.cur["url"] != "",
                                 rx.link("source ↗", href=RecipeState.cur["url"],
                                         size="1", is_external=True),
                                 rx.fragment()),
-                        width="100%", align="center", spacing="1",
+                        rx.button(rx.cond(RecipeState.editing, "Done", "Edit"),
+                                  on_click=RecipeState.toggle_editing,
+                                  size="2", variant="ghost"),
+                        width="100%", align="center", spacing="3", wrap="wrap",
                     ),
-                    rx.hstack(
-                        rx.input(placeholder="tags, comma separated",
-                                 default_value=RecipeState.cur["tags"], size="1",
-                                 on_blur=RecipeState.set_tags, width="20rem"),
-                        align="center",
+                    # Rating and tags are edits, so they live behind Edit. The
+                    # page you read while cooking is the recipe, not a form.
+                    rx.cond(
+                        RecipeState.editing,
+                        rx.hstack(
+                            rx.input(default_value=RecipeState.cur["rating"],
+                                     size="2", width="5rem", type="number",
+                                     min=1, max=10, placeholder="1-10",
+                                     key=RecipeState.cur["slug"],
+                                     on_blur=RecipeState.set_inline(
+                                         RecipeState.cur["id"], "rating")),
+                            rx.text("rating out of 10", size="1", color_scheme="gray"),
+                            rx.input(placeholder="tags, comma separated",
+                                     default_value=RecipeState.cur["tags"], size="2",
+                                     on_blur=RecipeState.set_tags, width="20rem"),
+                            align="center", spacing="2", wrap="wrap",
+                        ),
+                        rx.fragment(),
                     ),
                     rx.cond(
                         RecipeState.editing,
@@ -993,23 +1089,33 @@ def detail() -> rx.Component:
                             ),
                             columns="2", spacing="4", width="100%",
                         ),
+                        rx.cond(
+                        RecipeState.cur_ingredients.length() + RecipeState.cur_steps.length() > 0,
                         rx.grid(
                             rx.vstack(
                                 rx.heading("Ingredients", size="4", as_="h2"),
+                                # Native checkboxes: ticking off what is out on
+                                # the counter needs no state and no server.
                                 rx.foreach(RecipeState.cur_ingredients,
-                                           lambda i: rx.text(i, size="2")),
+                                           lambda i: rx.el.label(
+                                               rx.el.input(type="checkbox"), rx.el.span(i),
+                                               class_name="ingredient")),
                                 spacing="1", align="start",
                             ),
                             rx.vstack(
                                 rx.heading("Steps", size="4", as_="h2"),
-                                rx.foreach(RecipeState.cur_steps, lambda s, i: rx.text(
-                                    f"{i + 1}. {s}", size="2",
-                                    style={"line_height": "1.6"})),
+                                rx.el.ol(rx.foreach(RecipeState.cur_steps,
+                                                    lambda s: rx.el.li(s)),
+                                         class_name="steps"),
                                 spacing="2", align="start",
                             ),
-                            columns="2", spacing="6", width="100%",
+                            columns={"initial": "1", "md": "2"}, spacing="6", width="100%",
+                        ),
+                        rx.text("No ingredients or steps saved yet. Edit to paste them in.",
+                                class_name="prose"),
                         ),
                     ),
+                    rx.cond(RecipeState.cook_mode, _cook_mode(), rx.fragment()),
                     rx.cond(
                         RecipeState.editing,
                         rx.button("Save", on_click=RecipeState.save_detail, size="1",

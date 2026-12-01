@@ -49,9 +49,11 @@ def test_the_toast_region_is_there_before_its_message():
 
 
 def test_every_vote_button_has_a_name():
+    """Your three buttons; the other person's answer is a labelled initial."""
     tree = V.control(rx.Var.create({"1": "", "2": ""}), lambda p, v: rx.console_log(v))
-    buttons = controls(tree, type(rx.button("")), [])
-    assert len(buttons) == 6 and all(labelled(b) for b in buttons), len(buttons)
+    buttons = controls(tree, type(rx.el.button("")), [])
+    assert len(buttons) == 3 and all(labelled(b) for b in buttons), len(buttons)
+    assert str(tree.render()).count("vote-pill") >= 2, "an answer lost its initial"
 
 
 def test_rating_and_notes_inputs_have_names():

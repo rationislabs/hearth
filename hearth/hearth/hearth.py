@@ -19,6 +19,7 @@ from .core import verdicts as V
 from .core import backup as BKP
 from .core import origin
 from .pages import gallery
+from .pages import together as TG
 from .core.profile import ProfileState
 from .pages import setup as SU
 from .core import inline as IN
@@ -38,7 +39,7 @@ COLUMNS = [
     # table scrolls, fixed above. Sums to 100.
     # "Us" is not sortable: sort_key is compared against a row key, and the
     # verdict lives across two of them.
-    ("", "Us", "11%"),
+    ("", "Us", "14%"),
     ("name", "Title", "14%"),
     ("medium", "Medium", "6%"),
     ("lists", "Lists", "8%"),
@@ -46,7 +47,7 @@ COLUMNS = [
     ("current_episode", "Progress", "11%"),
     ("last_played", "Last played", "7%"),
     ("release_date", "Release", "6%"),
-    ("description", "Description", "16%"),
+    ("description", "Description", "13%"),
     ("rating", "Rating", "4%"),
     ("notes", "Notes", "8%"),
 ]
@@ -308,7 +309,7 @@ def filters() -> rx.Component:
             rx.button("Clear", on_click=HearthState.clear_filters, size="1",
                       variant="ghost", style={"color": "var(--steel)"}),
             chip(HearthState.unreleased_label, HearthState.only_unreleased,
-                 HearthState.toggle_unreleased, hue="#F2A93B"),
+                 HearthState.toggle_unreleased, hue="#F09A4A"),
             rx.spacer(),
             rx.text(HearthState.page_label, size="1", class_name="tnum",
                     style={"color": "var(--dim)"}),
@@ -527,6 +528,7 @@ themed_page(BK.page, route="/books", title="Books",
             on_load=BK.BookState.load)
 themed_page(H.page, route="/", title="Tonight",
             on_load=[H.HomeState.load, H.GL.GalleryState.load])
+themed_page(TG.page, route="/together", title="Together", on_load=TG.TogetherState.load)
 themed_page(SU.setup_page, route="/setup", title="Setup", on_load=SU.SetupState.load)
 themed_page(SU.settings_page, route="/settings", title="Settings",
             on_load=SU.SetupState.load)

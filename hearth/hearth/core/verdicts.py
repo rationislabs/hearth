@@ -110,41 +110,55 @@ def summarise(verdicts: dict[str, str], names: dict[str, str]) -> str:
 
 
 def control(verdicts, on_click) -> rx.Component:
-    """Two rows of three buttons, one row per person. `verdicts` is a Var
-    holding {slot: value}. Only the row of the person selected in the header
-    is clickable; the other row shows their answer.
+    """Your three buttons, and the other person's answer as one small initial.
+    `verdicts` is a Var holding {slot: value}.
+
+    Only your own vote is a control: the other person's was never clickable,
+    so drawing it as three disabled buttons spent six buttons per row on what
+    one coloured letter says. Both "yes" becomes a match, the thing the votes
+    exist to find. With nobody picked in the header, both answers show as
+    initials and the header is where you pick.
 
     `on_click` takes (person, value) and is built by the caller, which is what
     binds the row id — the page owns the event because it has to reload its own
     rows afterwards.
     """
-    def one(person: str) -> rx.Component:
-        mine = ProfileState.me == person
+    if isinstance(verdicts, dict):     # pages pass {slot: Var}; indexing by a Var needs a Var
+        verdicts = rx.Var.create(verdicts)
+    other = rx.cond(ProfileState.me == PEOPLE[0], PEOPLE[1], PEOPLE[0])
+    both_up = (verdicts[PEOPLE[0]] == UP) & (verdicts[PEOPLE[1]] == UP)
+
+    def pill(person) -> rx.Component:
+        v = verdicts[person]
+        return rx.el.span(
+            ProfileState.initials[person],
+            rx.cond(v != "", rx.match(v, *[(k, GLYPH[k]) for k in VALUES], ""), ""),
+            title=rx.match(v, *[(k, ProfileState.names[person] + f": {WORD[k]}") for k in VALUES],
+                           ProfileState.names[person] + ": not yet"),
+            class_name="vote-pill",
+            custom_attrs={"data-vote": rx.cond(v != "", v, "none")},
+        )
+
+    def mine(person) -> rx.Component:
         return rx.hstack(
-            rx.text(ProfileState.initials[person], size="1",
-                    style={"color": "var(--dim)", "width": "1rem"}),
-            *[rx.button(
-                GLYPH[v], size="1",
-                disabled=~mine,
-                aria_label=ProfileState.names[person] + f": {WORD[v]}",
+            *[rx.el.button(
+                GLYPH[v], type="button",
+                aria_label=f"I say {WORD[v]}",
                 aria_pressed=verdicts[person] == v,
-                variant=rx.cond(verdicts[person] == v, "solid", "surface"),
                 on_click=on_click(person, v),
-                style={"color": rx.cond(verdicts[person] == v,
-                                        "var(--ink)", HUE[v]),
-                       "background": rx.cond(verdicts[person] == v,
-                                             HUE[v], "transparent"),
-                       "minWidth": "1.8rem", "padding": "0 0.35rem"},
-              ) for v in VALUES],
+                class_name="vote-btn",
+                custom_attrs={"data-vote": v,
+                              "data-on": rx.cond(verdicts[person] == v, "1", "0")},
+            ) for v in VALUES],
             spacing="1", align="center",
         )
 
-    return rx.vstack(
-        *[one(p) for p in PEOPLE],
+    return rx.hstack(
         rx.cond(ProfileState.me == "",
-                rx.text("Pick your name at the top to vote.", size="1",
-                        style={"color": "var(--dim)"})),
-        spacing="1", align="start", class_name="verdicts")
+                rx.hstack(*[pill(p) for p in PEOPLE], spacing="1"),
+                rx.hstack(mine(ProfileState.me), pill(other), spacing="2", align="center")),
+        rx.cond(both_up, rx.el.span("match", class_name="vote-match"), rx.fragment()),
+        spacing="2", align="center", class_name="verdicts")
 
 
 def unvoted_row(state) -> rx.Component:

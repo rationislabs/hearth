@@ -33,8 +33,8 @@ from ..core import inline as IN
 # Ordered darkest to brightest. The index is what makes "is this room bright
 # enough" a comparison rather than a lookup table of every pairing.
 LIGHT_LEVELS = ["low", "medium", "bright indirect", "bright direct"]
-LIGHT_HUE = {"low": "#8998B1", "medium": "#3FB6A8",
-             "bright indirect": "#F2A93B", "bright direct": "#E87668"}
+LIGHT_HUE = {"low": "#A28F80", "medium": "#55BBA9",
+             "bright indirect": "#F09A4A", "bright direct": "#EC846F"}
 
 # Rooms and the best light they offer. Edit this list as the flat changes; it is
 # deliberately code rather than a table because it is a property of the home,

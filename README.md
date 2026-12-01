@@ -18,25 +18,27 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 |---|---|
 | ![Tonight: a place, a recipe, a question and a game dealt for the evening](docs/screenshots/tonight.png) | ![Dates: the wishlist on a map, visited places in green](docs/screenshots/dates-map.png) |
 
-| Recipes | One recipe |
+| Together | One recipe |
 |---|---|
-| ![Recipes, with votes for each of the two people](docs/screenshots/recipes.png) | ![A recipe's ingredients and steps](docs/screenshots/recipe.png) |
+| ![Together: the next thing the other person wants, and everything you both said yes to](docs/screenshots/together.png) | ![A recipe's ingredients and steps, with Start cooking](docs/screenshots/recipe.png) |
 
 ## Pages
 
 | Route | What it holds |
 |---|---|
-| `/` | Tonight: one place, one recipe, one question, one game and one show, dealt as cards, plus an outfit and a photo gallery |
+| `/` | Tonight: one place, one recipe, one question, one game and one show, dealt as cards (reshuffle any one), plus an outfit and a photo gallery |
+| `/together` | What you both voted yes on, and the things the other person wants that are waiting on your vote |
 | `/library` | Films, series and anime, with watch progress and optional TMDB descriptions |
 | `/books` | Four shelves: want to buy, want to read, reading, read |
-| `/recipes`, `/meal-plan` | Recipes with ingredients and steps, a cook log and a weekly plan |
+| `/recipes`, `/meal-plan` | Recipes with ingredients and steps, a cook mode, a cook log and a weekly plan |
 | `/dates` | Places you want to go, a map, the log of dates you went on, and trips |
 | `/music` | Spotify playlists mirrored locally, tagged by vibe via Last.fm |
 | `/convo` | Conversation questions, one at a time, filtered by audience and depth |
 | `/household` | Plants and watering, shops worth remembering, games |
 
-Most tables carry a per-person want-to-try vote, a 1-10 rating and notes,
-edited in place.
+The bar has four tabs: Tonight, Together, Collections (library, books, recipes, dates,
+music and conversation) and Home (household). Most collections carry a per-person
+want-to-try vote, a 1-10 rating and notes, edited in place.
 
 ## Run it with Docker
 
@@ -60,8 +62,8 @@ the websocket. For the same reason, reach it over https (as above) or publish it
 only (`-p 127.0.0.1:3000:3000`): over plain http the page connects to port 3000, whatever
 port it was opened on.
 
-**Who is voting.** The two names in the header choose who this browser votes as. One tap
-switches, so a shared phone works. There is no password: your tailnet is the login, and the
+**Who is voting.** The name in the header is who this browser votes as. Tap it to switch to
+the other person, so a shared phone works. There is no password: your tailnet is the login, and the
 app cannot tell two people on one device apart.
 
 **Updating.** `docker compose pull && docker compose up -d`. Every start backs up the
@@ -80,7 +82,7 @@ version you came from, then restore the pre-start backup taken just before the u
 verified, compressed copy of the database and mirrors your photos into the `backups` volume.
 `HEARTH_BACKUP_AT` must be `HH:MM` with two-digit hours (e.g. `03:30`); anything else falls
 back to 03:30 with a warning in the logs. The last 30 nightly copies are kept. If a backup
-fails, or none has run for 48 hours, the header says so. Point the `backups` volume at a
+fails, or none has run for 48 hours, a red dot shows on the settings gear. Point the `backups` volume at a
 second disk or a synced folder: a backup on the same disk as the data does not survive that
 disk. If you bind-mount a host folder instead of the named volume, it must be writable by
 uid 10001.

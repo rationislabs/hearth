@@ -1,8 +1,6 @@
 """Shared shell: palette, the tab bar every page carries, and two widgets
 used by more than one page."""
 import functools
-import random
-from datetime import date
 from typing import Callable
 
 import reflex as rx
@@ -55,16 +53,16 @@ def country_code(name: str) -> str:
 # Country reads as colour first. Pin a hue per ISO-2 code here if you like;
 # anything unpinned gets a deterministic one from the cycle.
 HUES: dict[str, str] = {}
-_CYCLE = ["#F2A93B", "#3FB6A8", "#E87668", "#8E7CC3", "#8998B1"]
+_CYCLE = ["#F09A4A", "#55BBA9", "#EC846F", "#8E7CC3", "#A28F80"]
 
 # Medium gets the same treatment as country: the chip wears the colour that the
 # rows are keyed by, so the filter row needs no label above it.
-MEDIUM_HUES = {"Anime": "#F2A93B", "Anime film": "#E87668",
-               "Movie": "#3FB6A8", "TV": "#8E7CC3"}
+MEDIUM_HUES = {"Anime": "#F09A4A", "Anime film": "#EC846F",
+               "Movie": "#55BBA9", "TV": "#8E7CC3"}
 
 
 def medium_hue(label: str) -> str:
-    return MEDIUM_HUES.get(label, "#2C456B")
+    return MEDIUM_HUES.get(label, "#46372B")
 
 
 def filter_row(label: str, chips: rx.Component, tail: rx.Component | None = None) -> rx.Component:
@@ -92,125 +90,66 @@ def choice_row(label: str, current: rx.Var, on_pick, options) -> rx.Component:
 
 def country_hue(code: str) -> str:
     if not code:
-        return "#2C456B"
+        return "#46372B"
     return HUES.get(code, _CYCLE[sum(map(ord, code)) % len(_CYCLE)])
 
-# Nine tabs, not twelve. /plants, /shops, /travel and /games
-# held seven rows between them and are now four sections of /household.
-TABS = [("Tonight", "/"), ("Library", "/library"), ("Books", "/books"),
-        ("Recipes", "/recipes"),
-        ("Dates", "/dates"), ("Music", "/music"),
-        ("Conversation", "/convo"),
-        ("Household", "/household")]
-
-
-# Single-codepoint emoji only: anything built from a ZWJ sequence or a variation
-# selector would be split in half by sample().
-EMOJI = ("🌙 🍜 🎮 📚 🌿 🍷 🎧 🔥 🌊 🍕 🎬 🐉 🌸 🍣 🧸 🎲 🌵 🍩 🚀 🦊 🍓 🎨 🪴 🐙 "
-         "🌈 🍋 🎸 🧁 🌻 🦉 🍄 🎯 🐢 🌮 🎹 🪐 🍉 🦋 🧩 🍫 🌋 🐝 🎪 🥟 🦄 🍂 🐳 🍒 🦀 🍿").split()
-
-
-def daily_emoji(day: date) -> str:
-    """Five emoji seeded by the date, so both phones show the same set all day."""
-    return "".join(random.Random(day.toordinal()).sample(EMOJI, 5))
-
-
-class NavState(rx.State):
-    # cache=False, and a var rather than a string baked into the page: prod
-    # caches its build, so anything computed at compile time would never turn
-    # over. Recomputed per event, which is five picks from fifty.
-    @rx.var(cache=False)
-    def emoji(self) -> str:
-        return daily_emoji(date.today())
+# Four tabs, by what you came to do rather than by table. Everything you keep
+# a list of lives under Collections, which carries its own strip of six.
+TABS = [("Tonight", "/", "sparkles"), ("Together", "/together", "heart"),
+        ("Collections", "/library", "library-big"), ("Home", "/household", "house")]
+COLLECTIONS = [("Watch", "/library"), ("Read", "/books"), ("Cook", "/recipes"),
+               ("Go", "/dates"), ("Listen", "/music"), ("Ask", "/convo")]
+# Routes that light the Collections tab, and which strip entry each one is.
+COLLECTION_OF = {"/library": "/library", "/books": "/books", "/recipes": "/recipes",
+                 "/recipes/[slug]": "/recipes", "/meal-plan": "/recipes",
+                 "/dates": "/dates", "/music": "/music", "/convo": "/convo"}
 
 
 def navbar(active: str) -> rx.Component:
-    """A real navigation bar, not a row of links.
+    """The frame: four tabs, who is voting, settings. Nothing else.
 
-    What was here before was an hstack of styled text with the whole
-    appearance inline, which is why no page theme and no spike could reach it.
-    Everything static is now in `.nav` in hearth.css; the only inline value
-    left is the room's signature hue on the active tab, which varies per page
-    and has to beat the stylesheet.
-
-    Sticky, because nine tabs you have to scroll back up to reach is a list,
-    not a bar. ⌘K is left to the `?` overlay; a hint sitting in the corner of
-    every page is clutter the second you have learnt it.
-
-    Below 62em the tabs give way to a menu ("the navbar
-    becomes a hamburger"): a sideways-scrolling strip showed three of nine tabs
-    on a phone, and nine tabs overflow any window under ~990px (measured: 74px
-    past an 800px tablet). The bar names the page you are on instead, and each menu entry
-    carries its own room's signature, so the list is also a key to the rooms.
+    The daily emoji are gone (decoration that changed every day and meant
+    nothing), and the backup warning is a dot on the gear until it is worth
+    reading: a red sentence that is always there teaches you to ignore red.
+    On a phone the tabs move to a bar at the bottom, where a thumb is.
     """
-    def tab(label: str, href: str) -> rx.Component:
-        on = href == active
-        return rx.link(
-            label, href=href, size="2", underline="none",
-            class_name="nav-tab on" if on else "nav-tab",
-            style={"background": "var(--signature, var(--mustard))"} if on else {},
-        )
+    top = "/library" if active in COLLECTION_OF else active
 
-    def entry(label: str, href: str) -> rx.Component:
-        # on_select, not an rx.link child: as_child needs a single element and
-        # rx.link is not one, which crashed the page. _redirect is handled in
-        # the browser, so this is a client-side navigation, tap or Enter alike.
-        return rx.menu.item(
-            label, on_select=rx.redirect(href),
-            class_name=(f"nav-menu-item room-{ROOMS.get(href, 'lobby')}"
-                        + (" on" if href == active else "")),
-        )
+    def tab(label: str, href: str, icon: str) -> rx.Component:
+        return rx.link(label, href=href, underline="none",
+                       class_name="nav-tab on" if href == top else "nav-tab")
 
-    here = next((label for label, href in TABS if href == active), "Hearth")
-    phone = ["block", "block", "block", "none", "none"]
-    return rx.hstack(
-        rx.link(
-            rx.hstack(
-                rx.box(class_name="nav-mark"),
-                # On a phone the bar names the page, since the tabs are folded away.
-                rx.text(here, class_name="nav-brand", display=phone),
-                rx.text("Hearth", class_name="nav-brand",
-                        display=["none", "none", "none", "block", "block"]),
-                spacing="2", align="center",
-            ),
-            href="/", underline="none",
-        ),
-        rx.box(
-            *[tab(label, href) for label, href in TABS],
-            class_name="nav-tabs",
-            display=["none", "none", "none", "flex", "flex"],
-        ),
+    def foot(label: str, href: str, icon: str) -> rx.Component:
+        return rx.link(rx.icon(icon, size=20), rx.el.span(label), href=href,
+                       underline="none",
+                       class_name="tabbar-item on" if href == top else "tabbar-item")
+
+    bar = rx.hstack(
+        rx.link(rx.text("Hearth", class_name="nav-brand"), href="/", underline="none"),
+        rx.box(*[tab(*t) for t in TABS], class_name="nav-tabs"),
         rx.spacer(),
         profile_toggle(),
-        rx.link(rx.icon("settings", size=18), href="/settings", aria_label="Settings",
+        rx.link(rx.icon("settings", size=18),
+                rx.cond(ProfileState.backup_warning != "",
+                        rx.el.span(class_name="nav-dot"), rx.fragment()),
+                href="/settings",
+                aria_label=rx.cond(ProfileState.backup_warning != "",
+                                   "Settings. " + ProfileState.backup_warning, "Settings"),
+                title=ProfileState.backup_warning,
                 class_name="nav-settings"),
-        rx.cond(ProfileState.backup_warning != "",
-                # The text is ~90px a phone bar does not have, so there only the
-                # icon shows (hearth.css); the label keeps the words for both.
-                rx.link(rx.icon("triangle-alert", size=18),
-                        rx.text(ProfileState.backup_warning, as_="span"),
-                        href="/settings", size="1", aria_label=ProfileState.backup_warning,
-                        class_name="nav-backup-warning",
-                        style={"color": "var(--vermilion)"})),
-        rx.text(NavState.emoji, class_name="nav-emoji"),
-        rx.box(
-            rx.menu.root(
-                rx.menu.trigger(
-                    rx.icon_button(rx.icon("menu"), variant="surface", size="2",
-                                   aria_label="Pages"),
-                ),
-                rx.menu.content(*[entry(label, href) for label, href in TABS],
-                                align="end", class_name="nav-menu"),
-            ),
-            display=phone,
-        ),
-        # No inline width. It used to be width="100%", which is 100% of the
-        # 1440px container — the bar reached the left edge via its negative
-        # margin and stopped short on the right. The width is 100vw, in CSS,
-        # where the breakout that needs it also lives.
-        align="center", spacing="3",
-        class_name="nav",
+        align="center", spacing="3", class_name="nav",
     )
+    parts = [bar]
+    if active in COLLECTION_OF:
+        here = COLLECTION_OF[active]
+        parts.append(rx.el.nav(
+            *[rx.link(label, href=href, underline="none",
+                      class_name="strip-item on" if href == here else "strip-item")
+              for label, href in COLLECTIONS],
+            class_name="strip", aria_label="Collections"))
+    parts.append(rx.el.nav(*[foot(*t) for t in TABS], class_name="tabbar",
+                           aria_label="Pages"))
+    return rx.fragment(*parts)
 
 
 def chip(label: rx.Var, selected: rx.Var, on_click, dashed: bool = False,
@@ -384,28 +323,21 @@ def data_table(columns: list[str], rows: rx.Var, row_fn,
     return table if empty is None else rx.cond(rows, table, empty)
 
 
-# Room and page assignments: rooms first, then the page
-# tints. Routes not listed fall back to the untinted base, so a new page is
-# never broken by being forgotten here.
+# Room per route: the wrapper every page's layout tokens hang off. Routes not
+# listed fall back to the bare page, so a new page is never broken by being
+# forgotten here.
 ROOMS = {
-    "/": "lobby",
+    "/": "lobby", "/together": "lobby",
     "/library": "media", "/books": "media", "/music": "media",
     "/dates": "field",
     "/convo": "private",
     "/recipes": "household", "/recipes/[slug]": "household",
     "/meal-plan": "household", "/household": "household",
 }
-PAGE_TINTS = {
-    "/": "lobby", "/library": "library", "/books": "books", "/music": "music",
-    "/dates": "dates", "/convo": "convo",
-    "/household": "household",
-    # The three recipe views are one place and read as one.
-    "/recipes": "recipes", "/recipes/[slug]": "recipes", "/meal-plan": "recipes",
-}
 
 
 def themed(page_fn: Callable[[], rx.Component], route: str) -> Callable[[], rx.Component]:
-    """Wrap a page in the element its room and page classes hang off.
+    """Wrap a page in the element its room class hangs off.
 
     Putting these classes on `page_shell` would have meant
     retrofitting eleven pages onto the shell first. They are custom properties:
@@ -413,11 +345,10 @@ def themed(page_fn: Callable[[], rx.Component], route: str) -> Callable[[], rx.C
     fourteen routes without opening a single page file, and leaves the shell
     retrofit as the separate piece of work it always was.
     """
-    room, tint = ROOMS.get(route), PAGE_TINTS.get(route)
-    if room is None and tint is None:
+    room = ROOMS.get(route)
+    if room is None:
         return page_fn
-    classes = " ".join(c for c in ("room", f"room-{room}" if room else "",
-                                   f"page-{tint}" if tint else "") if c)
+    classes = f"room room-{room}"
 
     @functools.wraps(page_fn)
     def wrapped() -> rx.Component:

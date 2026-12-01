@@ -25,15 +25,15 @@ from ..core.state import ENGINE
 # Order is the journey, and every list in this file relies on it.
 SHELVES = ["want to buy", "want to read", "reading", "read"]
 SHELF_HUE = {
-    "want to buy": "#F2A93B",   # mustard: something to act on
-    "want to read": "#8998B1",  # dim on purpose — the someday pile
-    "reading": "#3FB6A8",       # teal, same "in progress" it means elsewhere
-    "read": "#5FBE8C",          # the only green in the app: done
+    "want to buy": "#F09A4A",   # mustard: something to act on
+    "want to read": "#A28F80",  # dim on purpose — the someday pile
+    "reading": "#55BBA9",       # teal, same "in progress" it means elsewhere
+    "read": "#74C493",          # the only green in the app: done
 }
 KINDS = ["baking", "cooking", "drinks", "art", "fiction", "reference"]
 KIND_HUE = {
     "baking": "#D98A3B", "cooking": "var(--rose)", "drinks": "#8A7DD8",
-    "art": "#E87668", "fiction": "#9B7BB8", "reference": "#B9C6D8",
+    "art": "#EC846F", "fiction": "#9B7BB8", "reference": "#D3C4B5",
 }
 NO_KIND = "— none —"
 

@@ -37,16 +37,41 @@ class ProfileState(rx.State):
 
     @rx.event
     def pick(self, slot: str):
-        if slot in H.SLOTS:
-            self.me = slot
+        if slot not in H.SLOTS:
+            return
+        self.me = slot
+        # Most pages read `me` in the browser and redraw on their own. Together
+        # computes its lists for one person on the server, so it reloads.
+        if self.router.page.path == "/together":
+            from ..pages.together import TogetherState   # pages import this module
+            return TogetherState.load
 
 
 def toggle() -> rx.Component:
-    """Both names in the header; the highlighted one is who votes."""
-    def one(slot: str) -> rx.Component:
-        return rx.button(
-            ProfileState.names[slot], size="1",
-            variant=rx.cond(ProfileState.me == slot, "solid", "surface"),
-            on_click=ProfileState.pick(slot),
-        )
-    return rx.hstack(*[one(s) for s in H.SLOTS], spacing="1", class_name="profile-toggle")
+    """Who this browser votes as: one name, and one tap hands the phone over.
+
+    Both names side by side read as two equal buttons and left you checking
+    which one was lit. Now the bar says whose phone this is; tapping it
+    switches to the other person, so a shared phone still takes one tap. Only
+    before anyone has picked do both names show, as the question it is.
+    """
+    a, b = H.SLOTS[0], H.SLOTS[1]
+    return rx.cond(
+        ProfileState.me == "",
+        rx.hstack(
+            rx.text("Who's this?", size="1", style={"color": "var(--dim)"}),
+            *[rx.button(ProfileState.names[s], size="1", variant="surface",
+                        on_click=ProfileState.pick(s)) for s in H.SLOTS],
+            spacing="1", align="center", class_name="profile-toggle",
+        ),
+        rx.el.button(
+            rx.el.span(ProfileState.initials[ProfileState.me], class_name="me-dot"),
+            rx.el.span(ProfileState.names[ProfileState.me], class_name="me-name"),
+            rx.icon("arrow-left-right", size=12, class_name="me-swap"),
+            type="button",
+            on_click=ProfileState.pick(rx.cond(ProfileState.me == a, b, a)),
+            title="Tap to hand the phone over",
+            aria_label="Voting as " + ProfileState.names[ProfileState.me] + ". Switch person.",
+            class_name="me-chip",
+        ),
+    )
