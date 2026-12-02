@@ -722,6 +722,40 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
   border-radius: 8px; background: var(--plate2);
 }
 .gallery-del { position: absolute; top: 0.3rem; right: 0.3rem; }
+.gallery-pick {
+  display: block; width: 100%; padding: 0; border: 0; background: none;
+  border-radius: 8px; cursor: pointer;
+}
+.gallery-tile.picked .gallery-thumb { outline: 3px solid var(--mustard); outline-offset: 2px; }
+.gallery-on { position: absolute; bottom: 0.4rem; left: 0.4rem; }
+
+/* The photo wheel on Tonight: a ring of up to ten slides turned in 3D. The
+   per-photo angle (--angle), the ring's radius factor (--k) and its turn
+   (--turn) come from pages/gallery.py as custom properties; the rest is here.
+   --r is declared on the ring, where --k is, so the slides inherit it whole. */
+.wheel-stage {
+  --slide: 9rem;
+  display: flex; align-items: center; justify-content: center; width: 100%;
+  height: calc(var(--slide) * 1.5); perspective: 1100px; overflow: hidden;
+}
+@media (min-width: 768px) { .wheel-stage { --slide: 13rem; } }
+.wheel-ring {
+  --r: calc(var(--slide) * var(--k) / 2 + 0.75rem);
+  position: relative; width: var(--slide); height: var(--slide);
+  transform-style: preserve-3d;
+  transform: translateZ(calc(-1 * var(--r))) rotateY(var(--turn));
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.wheel-slide {
+  position: absolute; inset: 0; backface-visibility: hidden;
+  transform: rotateY(var(--angle)) translateZ(var(--r));
+}
+.wheel-photo {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  border-radius: 10px; background: var(--plate2);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+@media (prefers-reduced-motion: reduce) { .wheel-ring { transition: none; } }
 .gallery-drop {
   border: 1px dashed var(--rule); border-radius: 8px; padding: 0.9rem;
   cursor: pointer; text-align: center; color: var(--dim);
@@ -894,3 +928,44 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
              background: var(--plate); border-radius: 10px; border: 1px solid var(--rule-2); }
 .match-row:hover { background: var(--plate2); }
 .match-name { font-family: 'Newsreader', serif; font-size: 1.2rem; color: var(--bone); }
+
+/* -- Rooms: Home and Me open on one line per thing, each a link. ---------- */
+.room-line {
+  display: block; padding: 0.9rem 1.05rem; border-radius: var(--radius);
+  background: var(--plate); border: 1px solid var(--rule);
+  transition: background var(--dur-1) var(--ease);
+}
+.room-line:hover { background: var(--plate2); }
+.room-line-title { color: var(--bone); display: inline-flex; align-items: center; gap: 0.45rem; }
+/* Wants doing now: a dot, not a coloured edge. */
+.room-line.hot .room-line-title::before {
+  content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--mustard);
+}
+
+/* -- The vote deck on /us. ------------------------------------------------ */
+.deck-card {
+  background: var(--plate); border: 1px solid var(--rule); border-radius: 18px;
+  padding: 1.4rem 1.55rem; display: flex; flex-direction: column; gap: 0.6rem;
+  touch-action: pan-y; user-select: none;
+  animation: deal-in var(--dur-2) cubic-bezier(.3,1.4,.5,1);
+}
+.deck-kind { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.deck-title { font-family: 'Newsreader', serif; font-weight: 400; line-height: 1.1; }
+.deck-detail { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical;
+               overflow: hidden; }
+.deck-votes > .deck-vote { flex: 1 1 0; }
+.deck-vote { gap: 0.4rem; font-weight: 700; }
+.deck-vote.deck-up   { background: var(--good) !important; color: var(--ink) !important; }
+.deck-vote.deck-mid  { background: var(--plate3) !important; color: var(--bone) !important; }
+.deck-vote.deck-down { background: transparent !important; color: var(--vermilion) !important;
+                       box-shadow: inset 0 0 0 1px var(--vermilion); }
+.deck-match {
+  padding: 0.75rem 1rem; border-radius: 12px;
+  background: color-mix(in srgb, var(--good) 18%, var(--plate));
+  animation: deal-in 260ms cubic-bezier(.3,1.6,.5,1);
+}
+@keyframes deal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .deck-card, .deck-match { animation: none; } }

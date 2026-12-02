@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- Pong for two on one screen. Plain JavaScript on a
+     canvas: Reflex state round-trips to the server and cannot move a ball at
+     60 frames a second. Static, so it lives in assets/ and is served as-is.
+     Keyboard: W/S and ↑/↓. Touch: each player drags on their own half. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Pong · Hearth</title>
+<style>
+  :root { --ink: #15110E; --plate: #1F1813; --bone: #F4EBE1; --dim: #A28F80;
+          --left: #9FE09A; --right: #F28DB2; --ball: #F09A4A; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--bone);
+               font-family: 'Archivo Narrow', system-ui, sans-serif;
+               overscroll-behavior: none; touch-action: none; user-select: none; }
+  header { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1rem; }
+  header a { color: var(--dim); text-decoration: none; }
+  header span { margin-left: auto; color: var(--dim); font-size: 0.85rem; }
+  canvas { display: block; margin: 0 auto; background: var(--plate);
+           max-width: calc(100vw - 32px); max-height: calc(100vh - 6rem); }
+  p { text-align: center; color: var(--dim); font-size: 0.85rem; margin: 0.5rem 16px; }
+</style>
+</head>
+<body>
+<header><a href="/household#games">‹ Hearth</a><strong>Pong</strong>
+  <span>first to 7 · space pauses</span></header>
+<canvas id="c" width="800" height="500" aria-label="Pong court"></canvas>
+<p id="msg">Press space or tap to serve. Left: W / S. Right: ↑ / ↓. On a phone, each drags their half.</p>
+<script>
+const W = 800, H = 500, PAD_H = 90, PAD_W = 12, BALL = 12, WIN = 7;
+const c = document.getElementById("c"), g = c.getContext("2d"), msg = document.getElementById("msg");
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const left = { y: H / 2, score: 0, up: "w", down: "s", colour: css("--left") };
+const right = { y: H / 2, score: 0, up: "ArrowUp", down: "ArrowDown", colour: css("--right") };
+let ball, running = false, keys = {}, last = 0;
+
+function serve(dir) {
+  const angle = (Math.random() * 0.6 - 0.3);
+  ball = { x: W / 2, y: H / 2, vx: dir * 380 * Math.cos(angle), vy: 380 * Math.sin(angle) };
+}
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function step(dt) {
+  for (const p of [left, right]) {
+    if (keys[p.up]) p.y -= 520 * dt;
+    if (keys[p.down]) p.y += 520 * dt;
+    p.y = clamp(p.y, PAD_H / 2, H - PAD_H / 2);
+  }
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  if (ball.y < BALL / 2 || ball.y > H - BALL / 2) { ball.vy *= -1; ball.y = clamp(ball.y, BALL / 2, H - BALL / 2); }
+  for (const [p, x, side] of [[left, 24, 1], [right, W - 24, -1]]) {
+    const hit = Math.abs(ball.x - x) < PAD_W / 2 + BALL / 2 && Math.abs(ball.y - p.y) < PAD_H / 2 + BALL / 2;
+    if (hit && Math.sign(ball.vx) === -side) {
+      const off = (ball.y - p.y) / (PAD_H / 2);            // -1 top edge … 1 bottom edge
+      const speed = Math.min(Math.hypot(ball.vx, ball.vy) * 1.05, 900);
+      ball.vx = side * speed * Math.cos(off * 0.9); ball.vy = speed * Math.sin(off * 0.9);
+      ball.x = x + side * (PAD_W / 2 + BALL / 2);
+    }
+  }
+  if (ball.x < 0 || ball.x > W) {
+    const scorer = ball.x < 0 ? right : left;
+    scorer.score++;
+    running = false;
+    if (scorer.score >= WIN) {
+      msg.textContent = (scorer === left ? "Left" : "Right") + " wins " + left.score + "–" + right.score + ". Space or tap for a new game.";
+    } else {
+      msg.textContent = "Point. Space or tap to serve.";
+    }
+    serve(scorer === left ? 1 : -1);
+  }
+}
+
+function draw() {
+  g.fillStyle = css("--plate"); g.fillRect(0, 0, W, H);
+  g.fillStyle = css("--dim");
+  for (let y = 10; y < H; y += 30) g.fillRect(W / 2 - 1, y, 2, 16);
+  g.font = "bold 48px 'Archivo Narrow', system-ui, sans-serif"; g.textAlign = "center";
+  g.fillStyle = left.colour; g.fillText(left.score, W / 2 - 60, 60);
+  g.fillStyle = right.colour; g.fillText(right.score, W / 2 + 60, 60);
+  g.fillStyle = left.colour; g.fillRect(24 - PAD_W / 2, left.y - PAD_H / 2, PAD_W, PAD_H);
+  g.fillStyle = right.colour; g.fillRect(W - 24 - PAD_W / 2, right.y - PAD_H / 2, PAD_W, PAD_H);
+  g.fillStyle = css("--ball"); g.fillRect(ball.x - BALL / 2, ball.y - BALL / 2, BALL, BALL);
+}
+
+function loop(t) {
+  const dt = Math.min((t - last) / 1000, 0.03); last = t;
+  if (running) step(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function go() {
+  if (left.score >= WIN || right.score >= WIN) { left.score = right.score = 0; serve(1); }
+  running = !running;
+  msg.textContent = running ? "Space or tap pauses." : "Paused. Space or tap to go on.";
+}
+
+addEventListener("keydown", e => {
+  if (e.key === " ") { e.preventDefault(); go(); return; }
+  keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
+  if (e.key.startsWith("Arrow")) e.preventDefault();
+});
+addEventListener("keyup", e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+
+// Touch: a finger on the left half moves the left paddle to its height, and the
+// same on the right. A tap that does not move serves or pauses.
+let moved = false;
+function touch(e) {
+  e.preventDefault();
+  const r = c.getBoundingClientRect();
+  for (const t of e.touches) {
+    const y = (t.clientY - r.top) / r.height * H;
+    ((t.clientX - r.left) / r.width < 0.5 ? left : right).y = clamp(y, PAD_H / 2, H - PAD_H / 2);
+  }
+  if (e.type === "touchmove") moved = true;
+}
+c.addEventListener("touchstart", e => { moved = false; touch(e); }, { passive: false });
+c.addEventListener("touchmove", touch, { passive: false });
+c.addEventListener("touchend", e => { if (!moved && e.touches.length === 0) go(); });
+c.addEventListener("click", () => { if (!("ontouchstart" in window)) go(); });
+
+serve(Math.random() < 0.5 ? 1 : -1);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

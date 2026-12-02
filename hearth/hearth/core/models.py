@@ -465,3 +465,41 @@ class Book(SQLModel, table=True):
     added_on: date = Field(default_factory=date.today)
     finished_on: Optional[date] = None
     dismissed: bool = Field(default=False, index=True)
+
+
+# ---------------------------------------------------------------------------
+# Home: the bills. Me: workouts and stretches, one person's rows by user_id.
+# ---------------------------------------------------------------------------
+class Bill(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True)
+    cents: int = 0
+    """The amount in cents, so a total never picks up float dust."""
+    due_day: Optional[int] = None           # day of the month, 1-31
+    paid_month: str = ""
+    """"YYYY-MM" of the due month last marked paid; see pages/admin.cycle_month."""
+    notes: str = ""
+    every_months: int = 1
+    """1 monthly, 2 every two months, 3 quarterly, 6 half-yearly, 12 yearly."""
+    due_month: Optional[int] = None
+    """A month (1-12) the bill falls due in, which fixes the cycle when it is
+    not monthly. A yearly bill due in March has 3 here."""
+
+
+class WorkoutSet(SQLModel, table=True):
+    """One set on /fitness. A day's sets for one person are a session."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    day: date = Field(default_factory=date.today, index=True)
+    exercise: str = Field(index=True)
+    kg: float = 0                       # 0 for bodyweight
+    reps: int = 0
+
+
+class StretchLog(SQLModel, table=True):
+    """A stretch routine finished on /fitness."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    day: date = Field(default_factory=date.today, index=True)
+    routine: str
+    minutes: int = 0

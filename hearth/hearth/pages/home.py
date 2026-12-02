@@ -683,6 +683,7 @@ def page() -> rx.Component:
                 ),
                 rx.fragment(),
             ),
+            GL.wheel(),
             rx.el.details(rx.el.summary("What to wear"), _outfit_section(),
                           class_name="fold"),
             rx.el.details(rx.el.summary("Photos"), GL.section(), class_name="fold"),

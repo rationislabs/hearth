@@ -152,6 +152,16 @@ def test_remove_is_a_tombstone_the_seed_cannot_undo():
             s.commit()
 
 
+def test_the_play_links_load_the_page_not_a_route():
+    """Reflex compiles an <a> to a React Router Link, which routes the click
+    inside the app; /play/*.html are static files only a full page load reaches."""
+    from hearth.pages.games import section
+    js = str(section().render())
+    for page in ("pong", "words"):
+        at = js.index(f'"/play/{page}.html"')
+        assert "reloadDocument" in js[max(0, at - 200):at + 50], f"{page} routes in-app"
+
+
 if __name__ == "__main__":
     ids = seed()
     try:
@@ -159,7 +169,8 @@ if __name__ == "__main__":
                    test_spicy_can_be_opted_into,
                    test_deal_prefers_least_played,
                    test_both_played_buttons_write_the_same_counter,
-                   test_remove_is_a_tombstone_the_seed_cannot_undo):
+                   test_remove_is_a_tombstone_the_seed_cannot_undo,
+               test_the_play_links_load_the_page_not_a_route):
             fn()
             print(f"  ok  {fn.__name__}")
     finally:

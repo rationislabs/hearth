@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- Connect with Words: a crossword tile game for two on one device. The rules are in
+     words-core.js; this page draws them. Tap a tile, then a square. Your
+     rack is hidden between turns, and the game is saved in this browser, so it
+     can sit for days. Words are checked against words.txt (ENABLE, public
+     domain); "Accept anyway" stands in for a challenge. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect with Words · Hearth</title>
+<style>
+  :root { --ink: #15110E; --plate: #1F1813; --plate2: #2A211A; --bone: #F4EBE1;
+          --dim: #A28F80; --tile: #F3E3B5; --tile-ink: #2A1E05; --new: #F09A4A;
+          --tw: #C8304A; --dw: #D2668E; --tl: #3E7CC4; --dl: #7FB7E6; --good: #74C493; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--ink); color: var(--bone);
+               font-family: 'Archivo Narrow', system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 0.5rem 16px 2rem; }
+  header { display: flex; align-items: center; gap: 1rem; padding: 0.4rem 0; }
+  header a { color: var(--dim); text-decoration: none; }
+  .scores { display: flex; gap: 0.75rem; margin-left: auto; font-size: 0.95rem; }
+  .scores .on { color: var(--new); font-weight: 700; }
+  #board { display: grid; grid-template-columns: repeat(15, 1fr); gap: 2px;
+           width: 100%; aspect-ratio: 1; background: var(--plate2); padding: 2px; }
+  .sq { border: 0; padding: 0; background: var(--plate); color: var(--dim);
+        font: inherit; font-size: clamp(7px, 1.9vw, 11px); display: grid;
+        place-items: center; aspect-ratio: 1; cursor: pointer; position: relative; }
+  .sq.TW { background: var(--tw); color: #fff; } .sq.DW { background: var(--dw); color: #fff; }
+  .sq.TL { background: var(--tl); color: #fff; } .sq.DL { background: var(--dl); color: var(--ink); }
+  .tile { background: var(--tile); color: var(--tile-ink); font-weight: 700;
+          font-size: clamp(11px, 3.4vw, 20px); border-radius: 3px; }
+  .tile.fresh { outline: 2px solid var(--new); outline-offset: -2px; }
+  .tile.blank { color: #8a6d1f; }
+  .tile sub { position: absolute; right: 2px; bottom: 0; font-size: 0.45em; }
+  #rack { display: flex; gap: 6px; justify-content: center; margin: 0.8rem 0; min-height: 3rem; }
+  #rack .tile { width: 2.6rem; height: 2.6rem; border: 0; position: relative; cursor: pointer; }
+  #rack .tile.sel { outline: 3px solid var(--new); }
+  #rack .tile.mark { outline: 3px dashed var(--tw); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  button.act { background: var(--plate2); color: var(--bone); border: 1px solid #46372B;
+               border-radius: 4px; padding: 0.5rem 0.8rem; font: inherit; cursor: pointer; }
+  button.act.go { background: var(--good); color: var(--ink); border-color: var(--good); font-weight: 700; }
+  button.act:disabled { opacity: 0.4; cursor: default; }
+  #status { text-align: center; min-height: 1.4rem; margin: 0.5rem 0; color: var(--dim); }
+  #status.bad { color: #ff8f86; } #status.good { color: var(--good); }
+  #log { color: var(--dim); font-size: 0.85rem; margin-top: 1rem; }
+  #cover, #setup { position: fixed; inset: 0; background: var(--ink); display: grid;
+                   place-items: center; text-align: center; padding: 16px; }
+  #cover button, #setup button { font-size: 1.1rem; }
+  #setup input { font: inherit; padding: 0.4rem; margin: 0.25rem; width: 10rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><a href="/household#games">‹ Hearth</a><strong>Connect with Words</strong>
+    <div class="scores" id="scores"></div></header>
+  <div id="board" role="grid" aria-label="Board"></div>
+  <div id="status" aria-live="polite">Loading the word list…</div>
+  <div id="rack" aria-label="Your tiles"></div>
+  <div class="row">
+    <button class="act go" id="play">Play</button>
+    <button class="act" id="recall">Take back</button>
+    <button class="act" id="shuffle">Shuffle</button>
+    <button class="act" id="swap">Exchange</button>
+    <button class="act" id="pass">Pass</button>
+    <button class="act" id="accept" hidden>Accept anyway</button>
+  </div>
+  <div class="row" style="margin-top:0.75rem"><button class="act" id="new">New game</button></div>
+  <div id="log"></div>
+</main>
+
+<div id="cover" hidden><div><p id="cover-msg"></p>
+  <button class="act go" id="reveal">Show my tiles</button></div></div>
+<div id="setup" hidden><div>
+  <h2>New game</h2>
+  <input id="p1" value="Player 1" aria-label="First player"><input id="p2" value="Player 2" aria-label="Second player">
+  <p><button class="act go" id="start">Start</button></p>
+  <p id="setup-msg" style="color:var(--dim)">The first player goes first.</p></div></div>
+
+<script src="words-core.js"></script>
+<script>
+const S = WordsCore, KEY = "hearth-words";   // a saved game lives under it
+const $ = id => document.getElementById(id);
+let game = null, dict = new Set(), pending = [], selected = null, swapping = false, marked = new Set();
+let unknown = [];
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(game)); } catch (e) {} }
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+const me = () => game.players[game.turn];
+const usedIdx = () => new Set(pending.map(t => t.i));
+function status(text, kind = "") { const s = $("status"); s.textContent = text; s.className = kind; }
+
+function tileHTML(letter, blank, extra = "") {
+  const pts = blank ? "" : `<sub>${S.TILES[letter][1]}</sub>`;
+  return { cls: `tile ${blank ? "blank" : ""} ${extra}`, html: (letter === "?" ? "" : letter) + pts };
+}
+
+function drawBoard() {
+  const b = $("board"); b.innerHTML = "";
+  for (let r = 0; r < S.N; r++) for (let c = 0; c < S.N; c++) {
+    const sq = document.createElement("button"), p = S.premium(r, c);
+    const fresh = pending.find(t => t.r === r && t.c === c), t = game.board[r][c] || fresh;
+    sq.className = "sq " + (t ? "" : p || "");
+    if (t) {
+      const v = tileHTML(t.letter, t.blank, fresh ? "fresh" : "");
+      sq.className += " " + v.cls; sq.innerHTML = v.html;
+    } else {
+      sq.textContent = r === 7 && c === 7 ? "★" : { TW: "3W", DW: "2W", TL: "3L", DL: "2L" }[p] || "";
+    }
+    sq.setAttribute("aria-label", `row ${r + 1} column ${c + 1}${t ? " " + t.letter : ""}`);
+    sq.onclick = () => tapSquare(r, c);
+    b.appendChild(sq);
+  }
+}
+
+function drawRack() {
+  const rack = $("rack"); rack.innerHTML = ""; const used = usedIdx();
+  me().rack.forEach((l, i) => {
+    if (used.has(i)) return;
+    const el = document.createElement("button"), v = tileHTML(l, l === "?");
+    el.className = v.cls + (selected === i ? " sel" : "") + (marked.has(i) ? " mark" : "");
+    el.innerHTML = v.html; el.setAttribute("aria-label", l === "?" ? "blank" : l);
+    el.onclick = () => tapRack(i);
+    rack.appendChild(el);
+  });
+}
+
+function drawScores() {
+  $("scores").innerHTML = game.players.map((p, i) =>
+    `<span class="${i === game.turn && !game.over ? "on" : ""}">${esc(p.name)} ${p.score}</span>`).join("")
+    + `<span>bag ${game.bag.length}</span>`;
+  $("log").innerHTML = game.log.slice(-6).reverse().map(esc).join("<br>");
+}
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+function draw() {
+  drawBoard(); drawRack(); drawScores();
+  $("swap").textContent = swapping ? `Exchange ${marked.size}` : "Exchange";
+  for (const id of ["play", "recall", "shuffle", "swap", "pass"]) $(id).disabled = game.over;
+  if (game.over) { status(game.log[game.log.length - 1] + " Press New game to play again.", "good"); return; }
+  if (swapping) { status("Tap the tiles to swap, then Exchange again. Tap Exchange with none to cancel."); return; }
+  if (!pending.length) { status(`${me().name}: tap a tile, then a square.`); return; }
+  const res = S.evaluate(game.board, pending);
+  status(res.ok ? `${res.words.map(w => w.word).join(", ")}: ${res.score} points` : res.error,
+         res.ok ? "" : "bad");
+}
+
+function tapRack(i) {
+  if (game.over) return;
+  if (swapping) { marked.has(i) ? marked.delete(i) : marked.add(i); return draw(); }
+  selected = selected === i ? null : i; unknown = []; $("accept").hidden = true; draw();
+}
+
+function tapSquare(r, c) {
+  if (game.over || swapping) return;
+  const k = pending.findIndex(t => t.r === r && t.c === c);
+  if (k >= 0) { pending.splice(k, 1); return draw(); }             // take it back
+  if (game.board[r][c] || selected === null) return;
+  let letter = me().rack[selected], blank = letter === "?";
+  if (blank) {
+    letter = (prompt("Which letter is the blank?") || "").trim().toUpperCase();
+    if (!/^[A-Z]$/.test(letter)) return;
+  }
+  pending.push({ r, c, letter, blank, i: selected });
+  selected = null; unknown = []; $("accept").hidden = true; draw();
+}
+
+function play(force = false) {
+  const res = S.evaluate(game.board, pending);
+  if (!res.ok) return status(res.error, "bad");
+  unknown = S.unknownWords(res.words, dict);
+  if (unknown.length && !force) {
+    $("accept").hidden = false;
+    return status(`Not in the word list: ${unknown.join(", ")}. Take it back, or accept it anyway.`, "bad");
+  }
+  const out = S.play(game, pending.map(({ r, c, letter, blank }) => ({ r, c, letter, blank })));
+  if (!out.ok) return status(out.error, "bad");
+  endTurn();
+}
+
+function endTurn() {
+  pending = []; selected = null; swapping = false; marked = new Set(); unknown = [];
+  $("accept").hidden = true; save(); draw();
+  if (!game.over) cover();
+}
+
+function cover() {
+  $("cover-msg").textContent = `${me().name}'s turn. Pass the device over.`;
+  $("cover").hidden = false;
+}
+
+$("reveal").onclick = () => { $("cover").hidden = true; draw(); };
+$("play").onclick = () => play(false);
+$("accept").onclick = () => play(true);
+$("recall").onclick = () => { pending = []; selected = null; draw(); };
+$("shuffle").onclick = () => {
+  const p = me(); pending = []; selected = null;
+  for (let i = p.rack.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [p.rack[i], p.rack[j]] = [p.rack[j], p.rack[i]]; }
+  save(); draw();
+};
+$("swap").onclick = () => {
+  if (!swapping) { pending = []; selected = null; swapping = true; marked = new Set(); return draw(); }
+  if (!marked.size) { swapping = false; return draw(); }
+  const res = S.exchange(game, [...marked].map(i => me().rack[i]));
+  if (!res.ok) { swapping = false; marked = new Set(); draw(); return status(res.error, "bad"); }
+  endTurn();
+};
+$("pass").onclick = () => { if (confirm("Pass this turn?")) { S.pass(game); endTurn(); } };
+$("new").onclick = () => {
+  if (!game.over && !confirm("Abandon this game and start a new one?")) return;
+  $("setup").hidden = false;
+};
+$("start").onclick = () => {
+  const names = [$("p1").value.trim() || "Player 1", $("p2").value.trim() || "Player 2"];
+  game = S.newGame(names); pending = []; save();
+  $("setup").hidden = true; draw(); cover();
+};
+
+fetch("words.txt").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
+  dict = new Set(text.split("\n").map(w => w.trim().toUpperCase()).filter(Boolean));
+}).catch(() => status("The word list did not load: every word will need Accept anyway.", "bad"))
+  .finally(() => {
+    game = load();
+    if (!game || !game.board) { $("setup").hidden = false; return; }
+    draw(); if (!game.over) cover();
+  });
+</script>
+</body>
+</html>

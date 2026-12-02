@@ -58,7 +58,11 @@
      --------------------------------------------------------------------- */
   const PLACES = [
     ["Tonight", "/", "what to do, dealt as cards"],
-    ["Together", "/together", "what you both want, and your votes to give"],
+    ["Us", "/us", "vote together, one card at a time"],
+    ["Home", "/home", "what needs doing"],
+    ["Me", "/me", "your own things"],
+    ["Fitness", "/fitness", "workouts and stretches"],
+    ["Admin", "/admin", "the bills"],
     ["Library", "/library", "films and series, what we are part-way through"],
     ["Books", "/books", "the shelf walk"],
     ["Music", "/music", "playlists, tracks, the vibe chart"],
@@ -245,6 +249,22 @@
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
+  /* The room's strip scrolls sideways on a phone; bring the lit entry into
+     view once per mounted strip, so /admin does not open with Admin off-screen.
+     scrollLeft, not scrollIntoView, so the page itself never moves. */
+  const centred = new WeakSet();
+  function centreStrip() {
+    const on = document.querySelector(".strip .strip-item.on");
+    if (!on || centred.has(on)) return;
+    centred.add(on);
+    const strip = on.parentElement, a = strip.getBoundingClientRect(), b = on.getBoundingClientRect();
+    strip.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+  }
+  function watchStrip() {
+    centreStrip();
+    new MutationObserver(centreStrip).observe(document.body, { childList: true, subtree: true });
+  }
+
   const help = () => document.getElementById("kbd-help");
 
   document.addEventListener("keydown", (e) => {
@@ -291,7 +311,49 @@
       case "g":
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
+      /* The vote deck on /us: the arrows press its buttons. */
+      case "ArrowLeft": case "ArrowDown": case "ArrowRight":
+        { const v = { ArrowLeft: "down", ArrowDown: "mid", ArrowRight: "up" }[e.key];
+          if (vote(v)) e.preventDefault(); }
+        return;
+      case "u":
+        if (document.querySelector(".deck-card") && clickByText("undo")) e.preventDefault();
+        return;
     }
+  });
+
+  /* Swipe on the deck card: right is yes, left is no. It presses the same
+     buttons the arrows do, and the card follows the finger so a swipe that
+     falls short visibly springs back rather than doing nothing. */
+  function vote(v) {
+    const b = document.querySelector('.deck-votes [data-vote="' + v + '"]');
+    if (!b || b.disabled) return false;
+    b.click();
+    return true;
+  }
+  let swipe = null;
+  document.addEventListener("pointerdown", (e) => {
+    const card = e.target.closest && e.target.closest(".deck-card");
+    if (!card || e.target.closest("a, button")) return;
+    swipe = { card, x: e.clientX, y: e.clientY };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x;
+    if (Math.abs(dx) < Math.abs(e.clientY - swipe.y)) return;  // a scroll, not a swipe
+    swipe.card.style.transform = "translateX(" + dx + "px) rotate(" + dx / 30 + "deg)";
+  });
+  function endSwipe(e) {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x;
+    swipe.card.style.transform = "";
+    swipe = null;
+    if (Math.abs(dx) > 80) vote(dx > 0 ? "up" : "down");
+  }
+  document.addEventListener("pointerup", endSwipe);
+  document.addEventListener("pointercancel", () => {
+    if (swipe) swipe.card.style.transform = "";
+    swipe = null;
   });
 
   /* The overlay is injected rather than put in every page's Python: it is the
@@ -309,6 +371,8 @@
       "<dt>d</dt><dd>Deal again</dd>" +
       "<dt>e</dt><dd>Edit rows</dd>" +
       "<dt>g</dt><dd>Back to top</dd>" +
+      "<dt>← ↓ →</dt><dd>Vote no, maybe, yes on Us</dd>" +
+      "<dt>u</dt><dd>Undo the last vote on Us</dd>" +
       "<dt>\u2318K</dt><dd>Go anywhere</dd>" +
       "<dt>?</dt><dd>Show this</dd>" +
       "<dt>Esc</dt><dd>Close, or leave the search box</dd>" +
@@ -316,7 +380,7 @@
     d.addEventListener("click", () => d.classList.remove("on"));
     document.body.appendChild(d);
   }
-  function boot() { mountHelp(); watchToasts(); }
+  function boot() { mountHelp(); watchToasts(); watchStrip(); }
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", boot);
   else boot();

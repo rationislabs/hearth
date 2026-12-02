@@ -51,7 +51,7 @@ def run(*queries):
 
 def test_empty_query_lists_everything_in_order():
     assert run("")[0][0] == "Tonight"
-    assert len(run("")[0]) == 14
+    assert len(run("")[0]) == 18
 
 
 def test_subsequence_beats_substring():

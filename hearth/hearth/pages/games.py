@@ -349,6 +349,13 @@ def section(heading: str = "5") -> rx.Component:
     return rx.vstack(
         rx.hstack(
             rx.heading("Games", size=heading, as_="h2"),
+            # Built in: static pages in assets/play/. rx.el.a compiles to a
+            # React Router Link, which would route the click inside the app to
+            # its 404; reload_document makes it a plain page load.
+            rx.el.a(rx.button("Play Pong", size="1", variant="soft"),
+                    href="/play/pong.html", reload_document=True),
+            rx.el.a(rx.button("Play Connect with Words", size="1", variant="soft"),
+                    href="/play/words.html", reload_document=True),
             rx.spacer(),
             rx.text(GameState.summary, size="1", class_name="tnum",
                     style={"color": "var(--dim)"}),

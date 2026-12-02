@@ -19,7 +19,10 @@ from .core import verdicts as V
 from .core import backup as BKP
 from .core import origin
 from .pages import gallery
-from .pages import together as TG
+from .pages import admin as AD
+from .pages import fitness as FT
+from .pages import rooms as RM
+from .pages import us as US
 from .core.profile import ProfileState
 from .pages import setup as SU
 from .core import inline as IN
@@ -528,7 +531,13 @@ themed_page(BK.page, route="/books", title="Books",
             on_load=BK.BookState.load)
 themed_page(H.page, route="/", title="Tonight",
             on_load=[H.HomeState.load, H.GL.GalleryState.load])
-themed_page(TG.page, route="/together", title="Together", on_load=TG.TogetherState.load)
+themed_page(US.page, route="/us", title="Us", on_load=US.UsState.load)
+# Together became the bottom half of Us.
+app.add_page(rx.fragment, route="/together", title="Us", on_load=rx.redirect("/us"))
+themed_page(RM.home_page, route="/home", title="Home", on_load=RM.RoomState.load_home)
+themed_page(RM.me_page, route="/me", title="Me", on_load=RM.RoomState.load_me)
+themed_page(AD.page, route="/admin", title="Admin", on_load=AD.AdminState.load)
+themed_page(FT.page, route="/fitness", title="Fitness", on_load=FT.FitnessState.load)
 themed_page(SU.setup_page, route="/setup", title="Setup", on_load=SU.SetupState.load)
 themed_page(SU.settings_page, route="/settings", title="Settings",
             on_load=SU.SetupState.load)

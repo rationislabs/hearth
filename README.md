@@ -18,27 +18,32 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 |---|---|
 | ![Tonight: a place, a recipe, a question and a game dealt for the evening](docs/screenshots/tonight.png) | ![Dates: the wishlist on a map, visited places in green](docs/screenshots/dates-map.png) |
 
-| Together | One recipe |
+| Us | One recipe |
 |---|---|
-| ![Together: the next thing the other person wants, and everything you both said yes to](docs/screenshots/together.png) | ![A recipe's ingredients and steps, with Start cooking](docs/screenshots/recipe.png) |
+| ![Us: one card at a time to vote on, and everything you both said yes to](docs/screenshots/us.png) | ![A recipe's ingredients and steps, with Start cooking](docs/screenshots/recipe.png) |
 
 ## Pages
 
 | Route | What it holds |
 |---|---|
-| `/` | Tonight: one place, one recipe, one question, one game and one show, dealt as cards (reshuffle any one), plus an outfit and a photo gallery |
-| `/together` | What you both voted yes on, and the things the other person wants that are waiting on your vote |
+| `/` | Tonight: one place, one recipe, one question, one game and one show, dealt as cards (reshuffle any one), a wheel of up to ten photos, an outfit and the photo gallery |
+| `/us` | The vote deck: one card at a time from places, films, recipes and games, the other person's yeses first (buttons, arrow keys or a swipe), and everything you both said yes to |
+| `/home` | What needs doing: bills unpaid this month, thirsty plants, dinners not planned |
+| `/me` | Your own things: what you are watching and reading, today's workout and stretch |
 | `/library` | Films, series and anime, with watch progress and optional TMDB descriptions |
 | `/books` | Four shelves: want to buy, want to read, reading, read |
 | `/recipes`, `/meal-plan` | Recipes with ingredients and steps, a cook mode, a cook log and a weekly plan |
 | `/dates` | Places you want to go, a map, the log of dates you went on, and trips |
 | `/music` | Spotify playlists mirrored locally, tagged by vibe via Last.fm |
 | `/convo` | Conversation questions, one at a time, filtered by audience and depth |
-| `/household` | Plants and watering, shops worth remembering, games |
+| `/household` | Plants and watering, shops worth remembering, games, and two to play on one screen: Pong and Connect with Words |
+| `/admin` | Bills: amount, how often, the month it falls due, and whether this one is paid |
+| `/fitness` | Log sets with last time and your best shown as you type, and guided stretch routines with a timer and a streak |
 
-The bar has four tabs: Tonight, Together, Collections (library, books, recipes, dates,
-music and conversation) and Home (household). Most collections carry a per-person
-want-to-try vote, a 1-10 rating and notes, edited in place.
+The bar has four rooms: Tonight, Us (the vote deck, dates, conversation), Home (overview,
+household, recipes, meal plan, admin) and Me (overview, fitness, library, books, music).
+Every route still works on its own, so bookmarks keep working. Most lists carry a
+per-person want-to-try vote, a 1-10 rating and notes, edited in place.
 
 ## Run it with Docker
 

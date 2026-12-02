@@ -9,6 +9,10 @@ Storage is the directory Reflex already serves at /_upload, repointed at the
 repo's gallery/ in rxconfig.py. No table: with a cap of 100 the directory *is*
 the index, and a table would be a second copy that could disagree with it.
 
+Up to ten of them sit on a turning wheel on Tonight; a click on a photo in
+the gallery puts it on the wheel or takes it off. Which ten is wheel.json beside
+the photos: still no table.
+
 gallery/ is gitignored and copied nightly by backup_db.sh, which never deletes
 from its copy — so a photo removed here is still recoverable from backups/gallery/
 if it survived one night.
@@ -16,6 +20,8 @@ if it survived one night.
 from __future__ import annotations
 
 import asyncio
+import json
+import math
 import pathlib
 import re
 
@@ -26,6 +32,8 @@ from starlette.responses import PlainTextResponse
 from ..core.ui import notice_toast
 
 MAX_PHOTOS = 100
+WHEEL_MAX = 10
+WHEEL_FILE = "wheel.json"          # not an image, so never listed as a photo
 MAX_BYTES = 50_000_000             # one upload; phone photos are 3-18 MB
 MAX_REQUEST = 1_000_000_000        # one Upload click, every photo together (~50 phone photos)
 UPLOAD_ID = "gallery_upload"          # rx.upload ids must be literals, not state
@@ -124,6 +132,24 @@ def _listing() -> list[dict[str, str]]:
     return out
 
 
+def _wheel_read() -> list[str]:
+    try:
+        names = json.loads((_dir() / WHEEL_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+
+
+def _wheel_write(names: list[str]) -> None:
+    (_dir() / WHEEL_FILE).write_text(json.dumps(names), encoding="utf-8")
+
+
+def wheel_k(n: int) -> float:
+    """Ring radius in half slide widths: 1/tan(pi/n) closes n slides edge to
+    edge. Floored at 1.2, or two and three slides would sit inside each other."""
+    return max(1 / math.tan(math.pi / n), 1.2) if n > 1 else 0.0
+
+
 def _safe_name(raw: str) -> str:
     """The uploaded name, stripped of any directory part, never overwriting."""
     base = re.sub(r"[^A-Za-z0-9._-]+", "_",
@@ -138,6 +164,28 @@ def _safe_name(raw: str) -> str:
 class GalleryState(rx.State):
     photos: list[dict[str, str]] = []     # {"name": ..., "thumb": ...}
     notice: str = ""
+    wheel: list[str] = []                 # photo names, in the order picked
+    turn: int = 0                         # slots turned; unbounded, so it never spins back
+
+    @rx.var
+    def slides(self) -> list[dict[str, str]]:
+        thumbs = {p["name"]: p["thumb"] for p in self.photos}
+        n = len(self.wheel)
+        return [{"name": w, "thumb": thumbs.get(w, w), "angle": f"{i * 360 / n:g}deg"}
+                for i, w in enumerate(self.wheel)]
+
+    @rx.var
+    def ring_k(self) -> str:
+        return f"{wheel_k(len(self.wheel)):.4f}"
+
+    @rx.var
+    def ring_turn(self) -> str:
+        n = len(self.wheel)
+        return f"{-self.turn * 360 / n:g}deg" if n else "0deg"
+
+    @rx.var
+    def wheel_label(self) -> str:
+        return f"{len(self.wheel)} of {WHEEL_MAX} on the wheel"
 
     @rx.var
     def count(self) -> int:
@@ -155,6 +203,8 @@ class GalleryState(rx.State):
         # Thumbnails decode whole photos: in a thread, so the one backend
         # worker keeps serving the other pages meanwhile.
         self.photos = await asyncio.to_thread(_listing)
+        names = {p["name"] for p in self.photos}
+        self.wheel = [w for w in _wheel_read() if w in names]
 
     @rx.event
     async def load(self):
@@ -211,22 +261,86 @@ class GalleryState(rx.State):
             return
         p.unlink()
         (d / THUMBS / f"{p.name}.jpg").unlink(missing_ok=True)
+        if p.name in _wheel_read():
+            _wheel_write([w for w in _wheel_read() if w != p.name])
         await self._refresh()
         self.notice = f"deleted {name}"
 
 
+    @rx.event
+    def toggle_wheel(self, name: str):
+        if name in self.wheel:
+            self.wheel = [w for w in self.wheel if w != name]
+        elif len(self.wheel) >= WHEEL_MAX:
+            self.notice = f"The wheel holds {WHEEL_MAX}. Take one off first."
+            return
+        elif name in {p["name"] for p in self.photos}:
+            self.wheel = self.wheel + [name]
+        else:
+            return
+        _wheel_write(self.wheel)
+        self.turn = 0                     # the angles all moved with the count
+
+    @rx.event
+    def spin(self, by: int):
+        self.turn += by
+
+
+def _slide(p: rx.Var) -> rx.Component:
+    """One photo on the ring; its angle is a custom property, see hearth.css."""
+    return rx.link(
+        rx.image(src=rx.get_upload_url(p["thumb"]), alt=p["name"], class_name="wheel-photo"),
+        href=rx.get_upload_url(p["name"]), is_external=True,
+        class_name="wheel-slide", style={"--angle": p["angle"]},
+    )
+
+
+def wheel() -> rx.Component:
+    """The ring of picked photos, for Tonight. Nothing at all while it is empty:
+    the gallery underneath says how to fill it."""
+    return rx.cond(
+        GalleryState.wheel.length() > 0,
+        rx.vstack(
+            rx.box(
+                rx.box(rx.foreach(GalleryState.slides, _slide), class_name="wheel-ring",
+                       style={"--k": GalleryState.ring_k, "--turn": GalleryState.ring_turn}),
+                class_name="wheel-stage", role="region", aria_label="Photo wheel",
+            ),
+            rx.hstack(
+                rx.icon_button(rx.icon("chevron-left", size=18), size="2", variant="soft",
+                               aria_label="Turn the wheel left",
+                               on_click=GalleryState.spin(-1)),
+                rx.icon_button(rx.icon("chevron-right", size=18), size="2", variant="soft",
+                               aria_label="Turn the wheel right",
+                               on_click=GalleryState.spin(1)),
+                spacing="3", justify="center", width="100%",
+            ),
+            spacing="2", width="100%",
+        ),
+        rx.fragment(),
+    )
+
+
 def _tile(p: rx.Var) -> rx.Component:
+    on = GalleryState.wheel.contains(p["name"])
     return rx.box(
-        rx.link(
+        # A click puts the photo on the wheel or takes it off; the original
+        # opens from the wheel.
+        rx.el.button(
             rx.image(src=rx.get_upload_url(p["thumb"]), alt=p["name"],
                      loading="lazy", class_name="gallery-thumb"),
-            href=rx.get_upload_url(p["name"]), is_external=True,
+            type="button", on_click=GalleryState.toggle_wheel(p["name"]),
+            class_name="gallery-pick",
+            title=rx.cond(on, "Take off the wheel", "Put on the wheel"),
+            custom_attrs={"aria-pressed": on},
         ),
+        rx.cond(on, rx.badge("on the wheel", size="1", class_name="gallery-on"),
+                rx.fragment()),
         rx.icon_button(rx.icon("x", size=12), size="1", variant="soft",
                        color_scheme="red", class_name="gallery-del",
                        aria_label="Delete photo",
                        on_click=GalleryState.delete(p["name"])),
-        class_name="gallery-tile",
+        class_name=rx.cond(on, "gallery-tile picked", "gallery-tile"),
     )
 
 
@@ -235,9 +349,12 @@ def section() -> rx.Component:
         rx.hstack(
             rx.heading("Gallery", size="5", as_="h2", class_name="block-head"),
             rx.spacer(),
-            rx.text(GalleryState.count_label, size="1", class_name="gallery-count"),
+            rx.text(GalleryState.wheel_label + " · " + GalleryState.count_label + " photos",
+                    size="1", class_name="gallery-count"),
             width="100%", align="end",
         ),
+        rx.text(f"Tap a photo to put it on the wheel above Tonight's cards, up to {WHEEL_MAX}.",
+                size="1", class_name="gallery-count"),
         rx.cond(
             GalleryState.full,
             rx.callout(f"The gallery is full — {MAX_PHOTOS} photos. Delete some "

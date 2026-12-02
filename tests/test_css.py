@@ -68,10 +68,10 @@ def test_the_navbar_breaks_out_of_the_container():
     assert 'width="100%"' not in code, "navbar has an inline width again"
 
 
-def test_the_bar_has_four_tabs_and_no_decoration():
-    """Tonight, Together, Collections, Home; no daily emoji, no backup sentence."""
+def test_the_bar_has_four_rooms_and_no_decoration():
+    """Tonight, Us, Home, Me; no daily emoji, no backup sentence."""
     from hearth.core.ui import TABS, navbar
-    assert [t[0] for t in TABS] == ["Tonight", "Together", "Collections", "Home"]
+    assert [t[0] for t in TABS] == ["Tonight", "Us", "Home", "Me"]
     js = str(navbar("/").render())
     assert "nav-emoji" not in js and "nav-backup-warning" not in js
 
@@ -91,14 +91,14 @@ def test_every_paged_table_has_prev_next_above_and_below():
 
 
 def test_the_phone_tab_bar_lists_every_tab_and_marks_this_page():
-    """Below 48em the tabs move to a bar at the bottom. Every tab is in it, and
-    a collection page lights Collections."""
+    """Below 48em the rooms move to a bar at the bottom. Every room is in it, and
+    a page inside a room lights that room and its own entry in the strip."""
     from hearth.core.ui import TABS
     from hearth.pages import convo
     js = str(convo.page().render())
     assert js.count("tabbar-item") == len(TABS)
     assert js.count("tabbar-item on") == 1
-    assert js.count("strip-item on") == 1, "the collections strip lost its place"
+    assert js.count("strip-item on") == 1, "the room strip lost its place"
 
 def test_every_block_is_present():
     t = text()
@@ -127,7 +127,7 @@ if __name__ == "__main__":
                test_the_container_width_targets_the_element_that_carries_it,
                test_no_page_still_sets_container_padding_inline,
                test_the_navbar_breaks_out_of_the_container,
-               test_the_bar_has_four_tabs_and_no_decoration,
+               test_the_bar_has_four_rooms_and_no_decoration,
                test_every_paged_table_has_prev_next_above_and_below,
                test_the_phone_tab_bar_lists_every_tab_and_marks_this_page,
                test_every_block_is_present,

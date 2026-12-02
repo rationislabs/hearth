@@ -154,6 +154,38 @@ def test_an_oversized_upload_is_refused_before_it_is_stored():
     assert reached == ["/_upload", "/_upload", "/_upload", "/_upload/photo.jpg"], reached
 
 
+def test_the_wheel_holds_ten_in_the_order_picked_and_remembers_them():
+    st = fresh()
+    small = jpeg((40, 40))
+    upload(st, *[(f"w{i}.jpg", small) for i in range(12)])
+    for i in range(11):
+        st.toggle_wheel(f"w{i}.jpg")
+    assert st.wheel == [f"w{i}.jpg" for i in range(10)], st.wheel
+    assert "holds 10" in st.notice
+    st.toggle_wheel("w3.jpg")
+    assert "w3.jpg" not in st.wheel and len(st.wheel) == 9
+    st.toggle_wheel("../outside.jpg")
+    assert len(st.wheel) == 9, "only a photo in the gallery goes on the wheel"
+    again = G.GalleryState(_reflex_internal_init=True)
+    asyncio.run(again.load())
+    assert again.wheel == st.wheel, "the wheel is shared, not per browser"
+    asyncio.run(st.delete("w0.jpg"))
+    assert "w0.jpg" not in st.wheel and "w0.jpg" not in G._wheel_read()
+
+
+def test_the_ring_spaces_its_slides_and_turns():
+    st = fresh()
+    upload(st, *[(f"r{i}.jpg", jpeg((40, 40))) for i in range(4)])
+    for i in range(4):
+        st.toggle_wheel(f"r{i}.jpg")
+    assert [s["angle"] for s in st.slides] == ["0deg", "90deg", "180deg", "270deg"]
+    assert st.ring_k == "1.2000", "four slides would overlap at 1/tan(45°) = 1"
+    st.spin(1)
+    st.spin(1)
+    assert st.ring_turn == "-180deg"
+    assert abs(G.wheel_k(10) - 3.0777) < 1e-3 and G.wheel_k(1) == 0.0
+
+
 if __name__ == "__main__":
     fns = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     try:

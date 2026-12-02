@@ -93,27 +93,34 @@ def country_hue(code: str) -> str:
         return "#46372B"
     return HUES.get(code, _CYCLE[sum(map(ord, code)) % len(_CYCLE)])
 
-# Four tabs, by what you came to do rather than by table. Everything you keep
-# a list of lives under Collections, which carries its own strip of six.
-TABS = [("Tonight", "/", "sparkles"), ("Together", "/together", "heart"),
-        ("Collections", "/library", "library-big"), ("Home", "/household", "house")]
-COLLECTIONS = [("Watch", "/library"), ("Read", "/books"), ("Cook", "/recipes"),
-               ("Go", "/dates"), ("Listen", "/music"), ("Ask", "/convo")]
-# Routes that light the Collections tab, and which strip entry each one is.
-COLLECTION_OF = {"/library": "/library", "/books": "/books", "/recipes": "/recipes",
-                 "/recipes/[slug]": "/recipes", "/meal-plan": "/recipes",
-                 "/dates": "/dates", "/music": "/music", "/convo": "/convo"}
+# Four rooms, by what you came to do rather than by table. A room only groups
+# pages, so every route still exists and a bookmark never breaks; the first page
+# of a room is its landing page, and a room of more than one page carries a strip.
+ROOM_TABS = [
+    ("Tonight", "/", "sparkles", [("Tonight", "/")]),
+    ("Us", "/us", "heart", [("Vote", "/us"), ("Dates", "/dates"),
+                            ("Conversation", "/convo")]),
+    ("Home", "/home", "house", [("Overview", "/home"), ("Household", "/household"),
+                                ("Recipes", "/recipes"), ("Meal plan", "/meal-plan"),
+                                ("Admin", "/admin")]),
+    ("Me", "/me", "user", [("Overview", "/me"), ("Fitness", "/fitness"),
+                           ("Library", "/library"), ("Books", "/books"),
+                           ("Music", "/music")]),
+]
+TABS = [(room, home, icon) for room, home, icon, _ in ROOM_TABS]
+# Route -> (room landing page, strip entry it lights). A recipe lights Recipes.
+ROOM_OF = {href: (home, href) for _, home, _, pages in ROOM_TABS for _, href in pages}
+ROOM_OF["/recipes/[slug]"] = ("/home", "/recipes")
 
 
 def navbar(active: str) -> rx.Component:
-    """The frame: four tabs, who is voting, settings. Nothing else.
+    """The frame: four rooms, who is voting, settings. Nothing else.
 
-    The daily emoji are gone (decoration that changed every day and meant
-    nothing), and the backup warning is a dot on the gear until it is worth
-    reading: a red sentence that is always there teaches you to ignore red.
-    On a phone the tabs move to a bar at the bottom, where a thumb is.
+    The backup warning is a dot on the gear until it is worth reading: a red
+    sentence that is always there teaches you to ignore red. On a phone the
+    rooms move to a bar at the bottom, where a thumb is.
     """
-    top = "/library" if active in COLLECTION_OF else active
+    top, here = ROOM_OF.get(active, (active, active))
 
     def tab(label: str, href: str, icon: str) -> rx.Component:
         return rx.link(label, href=href, underline="none",
@@ -140,15 +147,15 @@ def navbar(active: str) -> rx.Component:
         align="center", spacing="3", class_name="nav",
     )
     parts = [bar]
-    if active in COLLECTION_OF:
-        here = COLLECTION_OF[active]
+    room = next((r for r in ROOM_TABS if r[1] == top), None)
+    if room and len(room[3]) > 1:
         parts.append(rx.el.nav(
             *[rx.link(label, href=href, underline="none",
                       class_name="strip-item on" if href == here else "strip-item")
-              for label, href in COLLECTIONS],
-            class_name="strip", aria_label="Collections"))
+              for label, href in room[3]],
+            class_name="strip", aria_label=room[0]))
     parts.append(rx.el.nav(*[foot(*t) for t in TABS], class_name="tabbar",
-                           aria_label="Pages"))
+                           aria_label="Rooms"))
     return rx.fragment(*parts)
 
 
@@ -176,7 +183,9 @@ def chip(label: rx.Var, selected: rx.Var, on_click, dashed: bool = False,
                                  "1px solid var(--rule)"),
                "borderStyle": "dashed" if dashed else "solid",
                "background": rx.cond(selected, tint, "transparent"),
-               "color": rx.cond(selected, "var(--ink)", "var(--steel)")},
+               # !important: hearth.css colours every surface button steel with
+               # `button.rt-Button`, which outranks this one-class rule.
+               "color": rx.cond(selected, "var(--ink) !important", "var(--steel)")},
     )
 
 
@@ -327,12 +336,14 @@ def data_table(columns: list[str], rows: rx.Var, row_fn,
 # listed fall back to the bare page, so a new page is never broken by being
 # forgotten here.
 ROOMS = {
-    "/": "lobby", "/together": "lobby",
+    "/": "lobby", "/us": "lobby",
     "/library": "media", "/books": "media", "/music": "media",
+    "/me": "media", "/fitness": "media",
     "/dates": "field",
     "/convo": "private",
     "/recipes": "household", "/recipes/[slug]": "household",
     "/meal-plan": "household", "/household": "household",
+    "/home": "household", "/admin": "household",
 }
 
 
