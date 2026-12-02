@@ -503,3 +503,24 @@ class StretchLog(SQLModel, table=True):
     day: date = Field(default_factory=date.today, index=True)
     routine: str
     minutes: int = 0
+
+
+class Chore(SQLModel, table=True):
+    """A shared chore on /household. Either person ticks it off; ChoreDone
+    keeps who and when."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True)
+    every_days: Optional[int] = None
+    """Days between doings. None means whenever, as Plant.water_days."""
+    last_done: Optional[date] = None
+    """Always the newest ChoreDone.day for this chore, or None, so the list
+    needs no join. pages/chores.py is the only writer."""
+    notes: str = ""
+
+
+class ChoreDone(SQLModel, table=True):
+    """One tick of one chore: the 30-day count per person and Undo read it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    chore_id: int = Field(index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)   # 1 or 2, the two slots
+    day: date = Field(default_factory=date.today, index=True)
