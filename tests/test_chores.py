@@ -182,7 +182,7 @@ def test_done_records_the_picked_person_and_undo_takes_it_back():
     row = next(r for r in ch.rows if r.id == cid)
     assert not row.due and row.can_undo and row.status.startswith("in 7 days")
     assert ch.counts["2"] == before + 1
-    ch.undo(cid)
+    ch.undo(cid, row.undo_id)
     row = next(r for r in ch.rows if r.id == cid)
     assert row.due and not row.can_undo and ch.counts["2"] == before
 
@@ -218,6 +218,43 @@ def test_delete_removes_the_chore():
     assert all(r.id != cid for r in ch.rows)
 
 
+def test_double_undo_or_a_stale_tab_removes_only_the_tick_it_showed():
+    cid = make(name="zz Bins4", every_days=7)
+    with Session(ENGINE) as s:
+        C.tick(s, cid, 2, TODAY - dt.timedelta(days=5))     # Sam, earlier
+    ch, me = _states()
+    me.me = "1"
+    asyncio.run(ch.done(cid))                               # Alex, today
+    row = next(r for r in ch.rows if r.id == cid)
+    shown = row.undo_id
+    ch.undo(cid, shown)
+    ch.undo(cid, shown)                                     # the second tap
+    with Session(ENGINE) as s:
+        left = s.exec(select(ChoreDone).where(ChoreDone.chore_id == cid)).all()
+        assert [d.user_id for d in left] == [2], "Sam's tick must survive"
+        assert s.get(Chore, cid).last_done == TODAY - dt.timedelta(days=5)
+    assert ch.notice == "nothing to undo"
+
+
+def test_undo_is_offered_only_for_a_tick_made_today():
+    cid = make(name="zz Kettle2")
+    with Session(ENGINE) as s:
+        C.tick(s, cid, 2, TODAY - dt.timedelta(days=40))
+    ch, _ = _states()
+    assert not next(r for r in ch.rows if r.id == cid).can_undo
+
+
+def test_a_second_refused_edit_still_says_so():
+    cid = make(name="zz Edit2", every_days=5)
+    ch, _ = _states()
+    ch.edit(cid, "every", "abc")
+    first = ch.notice
+    ch.edit(cid, "every", "6")
+    assert ch.notice == "", "a saved edit clears the old refusal"
+    ch.edit(cid, "every", "0")
+    assert ch.notice and ch.notice != first, "the toast only re-shows on new text"
+
+
 def test_household_shows_chores_first_and_loads_them():
     import test_pages
     from hearth.pages import household as HH
@@ -242,7 +279,10 @@ if __name__ == "__main__":
                    test_status_lines,
                    test_edit_checks_like_add,
                    test_delete_removes_the_chore,
-                   test_household_shows_chores_first_and_loads_them):
+                   test_household_shows_chores_first_and_loads_them,
+                   test_double_undo_or_a_stale_tab_removes_only_the_tick_it_showed,
+                   test_undo_is_offered_only_for_a_tick_made_today,
+                   test_a_second_refused_edit_still_says_so):
             fn()
             print(f"  ok  {fn.__name__}")
         print("chore checks passed")

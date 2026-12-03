@@ -60,12 +60,14 @@ def tick(s: Session, chore_id: int, user_id: int, today: dt.date) -> None:
     s.commit()
 
 
-def undo(s: Session, chore_id: int) -> bool:
-    """Remove the newest tick only. False when there was nothing to undo."""
+def undo(s: Session, chore_id: int, done_id: int | None = None) -> bool:
+    """Remove the newest tick only. With done_id, only if that tick is still
+    the newest: a double tap or a stale tab then removes nothing more.
+    False when there was nothing to undo."""
     ticks = s.exec(select(ChoreDone).where(ChoreDone.chore_id == chore_id)
                    .order_by(col(ChoreDone.day).desc(), col(ChoreDone.id).desc())
                    .limit(2)).all()
-    if not ticks:
+    if not ticks or (done_id is not None and ticks[0].id != done_id):
         return False
     s.delete(ticks[0])
     c = s.get(Chore, chore_id)
@@ -131,24 +133,28 @@ class ChoreRow:
     every_days: str       # the raw number for the edit box, "" for whenever
     status: str
     due: bool
-    can_undo: bool
+    can_undo: bool        # the newest tick was made today: Undo is for a mis-tap
+    undo_id: int          # that tick's id, 0 when there is none
 
 
 def _rows(s: Session, today: dt.date) -> list[ChoreRow]:
     names = H.names()
-    last_by: dict[int, int] = {}
+    newest: dict[int, ChoreDone] = {}
     for d in s.exec(select(ChoreDone).order_by(col(ChoreDone.day), col(ChoreDone.id))).all():
-        last_by[d.chore_id] = d.user_id          # newest wins
+        newest[d.chore_id] = d                   # newest wins
     keyed = []
     for c in s.exec(select(Chore)).all():
         d = due_in(c.every_days, c.last_done, today)
-        uid = last_by.get(c.id)
+        last = newest.get(c.id)
+        uid = last.user_id if last else None
         by = (names.get(str(uid)) or f"person {uid}") if uid else ""
         row = ChoreRow(id=c.id, name=c.name,
                        every=f"every {c.every_days} d" if c.every_days else "whenever",
                        every_days=str(c.every_days or ""),
                        status=status(d, c.last_done, by, today),
-                       due=d is not None and d <= 0, can_undo=uid is not None)
+                       due=d is not None and d <= 0,
+                       can_undo=last is not None and last.day == today,
+                       undo_id=last.id if last else 0)
         # due first, most late first; then soonest; whenever last; then by name
         keyed.append(((d is None, d if d is not None else 0, c.name.lower()), row))
     return [r for _, r in sorted(keyed, key=lambda kr: kr[0])]
@@ -211,9 +217,9 @@ class ChoreState(rx.State):
         self.notice = "done"
 
     @rx.event
-    def undo(self, chore_id: int):
+    def undo(self, chore_id: int, done_id: int):
         with Session(ENGINE) as s:
-            undone = undo(s, chore_id)
+            undone = undo(s, chore_id, done_id)
         self.load()
         self.notice = "undone" if undone else "nothing to undo"
 
@@ -240,13 +246,14 @@ class ChoreState(rx.State):
                 try:
                     c.every_days = parse_every(value)
                 except ValueError as e:
-                    self.notice = str(e)
+                    self.notice = f"'{value.strip()}': {e}"
                     return
             else:
                 return
             s.add(c)
             s.commit()
         self.load()
+        self.notice = ""      # the toast re-shows only on new text, so a later refusal must differ
 
 
 # ---- page -----------------------------------------------------------------
@@ -285,7 +292,7 @@ def _row(r: rx.Var) -> rx.Component:
                 rx.button("Done", on_click=ChoreState.done(r.id), size="1",
                           variant=rx.cond(r.due, "solid", "surface")),
                 rx.cond(r.can_undo,
-                        rx.button("Undo", on_click=ChoreState.undo(r.id), size="1",
+                        rx.button("Undo", on_click=ChoreState.undo(r.id, r.undo_id), size="1",
                                   variant="ghost"),
                         rx.fragment()),
                 rx.cond(ChoreState.edit_mode,
