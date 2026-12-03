@@ -2,7 +2,7 @@
 """Made-up demo data, to try the app or take screenshots without a real ledger.
 
 Two invented people (Alex and Sam, living in Vienna), a few recipes, places on the
-dates map, games and plants. Only into an empty ledger in its own data folder:
+dates map, games, plants and chores with two months of who did what. Only into an empty ledger in its own data folder:
 
     export HEARTH_DATA_DIR=/tmp/hearth-demo
     (cd hearth && .venv/bin/python -m alembic upgrade head)
@@ -12,6 +12,7 @@ It refuses without HEARTH_DATA_DIR (the default is the real hearth.db) and
 refuses a ledger that already has people, recipes or places.
 """
 import os
+import random
 import sys
 from datetime import date, timedelta
 
@@ -22,7 +23,7 @@ from sqlmodel import Session, select  # noqa: E402
 
 from hearth.core import household  # noqa: E402
 from hearth.core.models import (  # noqa: E402
-    ConvoQuestion, DateEntry, Game, Place, Plant, Recipe, RecipeIngredient, RecipeStep, User,
+    Chore, ChoreDone, ConvoQuestion, DateEntry, Game, Place, Plant, Recipe, RecipeIngredient, RecipeStep, User,
 )
 from hearth.core.state import ENGINE  # noqa: E402
 
@@ -73,6 +74,20 @@ GAMES = [
 ]
 
 # (name, species, room, water_days, last watered days ago)
+# (name, every N days or None for whenever, days since last done). A chore is
+# ticked every N days back from its last doing, for 60 days; whenever chores get
+# a tick on the listed days. Two are due on the seeding day, so the section shows it.
+CHORES = [
+    ("Bins", 7, 7),
+    ("Vacuum", 7, 9),
+    ("Dishes", 1, 0),
+    ("Bathroom", 14, 9),
+    ("Change the sheets", 14, 3),
+    ("Laundry", 4, 2),
+    ("Mop the kitchen", 10, 4),
+    ("Descale the kettle", None, 40),
+]
+
 PLANTS = [
     ("Monty", "Monstera deliciosa", "living room", 7, 3),
     ("Fern", "Nephrolepis exaltata", "bathroom", 3, 4),
@@ -115,6 +130,14 @@ def main() -> None:
         s.add_all(Plant(name=n, species=sp, room=room, water_days=every,
                         last_watered=today - timedelta(days=ago))
                   for n, sp, room, every, ago in PLANTS)
+        who = random.Random(7)       # fixed, so every demo ledger matches the screenshot
+        for name, every, ago in CHORES:
+            c = Chore(name=name, every_days=every, last_done=today - timedelta(days=ago))
+            s.add(c)
+            s.flush()
+            back = range(ago, 61, every) if every else (ago,)
+            s.add_all(ChoreDone(chore_id=c.id, user_id=who.choice((1, 2)),
+                                day=today - timedelta(days=d)) for d in back)
         s.commit()
     print(f"demo ledger ready in {os.environ['HEARTH_DATA_DIR']}")
 

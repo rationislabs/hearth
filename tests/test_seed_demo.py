@@ -22,7 +22,9 @@ spec.loader.exec_module(seed)
 
 def test_fills_an_empty_ledger():
     from hearth.core import household
-    from hearth.core.models import Place, Recipe, RecipeStep
+    from datetime import date, timedelta
+    from hearth.core.models import Chore, ChoreDone, Place, Recipe, RecipeStep
+    from hearth.pages import chores as C
 
     seed.main()
     assert household.names() == {"1": "Alex", "2": "Sam"}
@@ -31,6 +33,17 @@ def test_fills_an_empty_ledger():
         assert len(s.exec(select(Recipe)).all()) == len(seed.RECIPES)
         assert len(s.exec(select(Place)).all()) == len(seed.PLACES)
         assert s.exec(select(RecipeStep)).first() is not None
+        today = date.today()
+        chores = s.exec(select(Chore)).all()
+        assert len(chores) == len(seed.CHORES)
+        done = s.exec(select(ChoreDone)).all()
+        assert {d.user_id for d in done} == {1, 2}
+        assert all(today - timedelta(days=60) <= d.day <= today for d in done)
+        for c in chores:   # last_done is the newest tick, as pages/chores.py keeps it
+            days = [d.day for d in done if d.chore_id == c.id]
+            assert c.last_done == (max(days) if days else None), c.name
+        assert len(C.due_names(s, today)) >= 2, "the screenshot needs due rows"
+        assert any(c.every_days is None for c in chores)
 
 
 def test_never_twice_and_never_into_a_real_ledger():
