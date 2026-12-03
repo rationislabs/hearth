@@ -3,14 +3,17 @@ last_done in step with the log, and the 30-day count per person.
 
     hearth/.venv/bin/python tests/test_chores.py
 """
+import asyncio
 import datetime as dt
 
+import reflex as rx
 from sqlmodel import Session, select                       # noqa: E402
 
 import _db  # first: never the real hearth.db
 _db.migrate()
 
 from hearth.core.models import Chore, ChoreDone              # noqa: E402
+from hearth.core.profile import ProfileState                 # noqa: E402
 from hearth.core.state import ENGINE                        # noqa: E402
 from hearth.pages import chores as C                         # noqa: E402
 
@@ -62,7 +65,7 @@ def test_due_in_counts_from_the_last_doing():
 def test_parse_every_refuses_what_is_not_a_whole_number_of_days():
     assert C.parse_every("") is None and C.parse_every("  ") is None
     assert C.parse_every(" 7 ") == 7
-    for bad in ("abc", "0", "-3", "1.5"):
+    for bad in ("abc", "0", "-3", "1.5", "²"):
         try:
             C.parse_every(bad)
         except ValueError:
@@ -126,6 +129,102 @@ def test_due_names_most_late_first():
     assert names == ["zz Late", "zz Today"], names
 
 
+def _states():
+    """ChoreState and ProfileState under one root, as the browser has them."""
+    root = rx.State(_reflex_internal_init=True)
+    ch = root.get_substate(C.ChoreState.get_full_name().split(".")[1:])
+    me = root.get_substate(ProfileState.get_full_name().split(".")[1:])
+    ch.load()
+    return ch, me
+
+
+def test_add_refuses_an_empty_name_and_a_bad_interval():
+    ch, _ = _states()
+    for name, every in (("   ", "7"), ("zz Mop", "0"), ("zz Mop", "abc"), ("zz Mop", "-3")):
+        ch.notice = ""
+        ch.new_name, ch.new_every = name, every
+        ch.add_chore()
+        assert ch.notice, (name, every)
+    with Session(ENGINE) as s:
+        assert not s.exec(select(Chore).where(Chore.name == "zz Mop")).all()
+
+
+def test_add_saves_and_shows_the_chore():
+    ch, _ = _states()
+    ch.new_name, ch.new_every = "zz Hoover", "7"
+    ch.add_chore()
+    with Session(ENGINE) as s:
+        c = s.exec(select(Chore).where(Chore.name == "zz Hoover")).one()
+    MADE.append(c.id)
+    assert c.every_days == 7 and ch.new_name == "" and ch.new_every == ""
+    row = next(r for r in ch.rows if r.id == c.id)
+    assert row.due and row.status == "due today" and not row.can_undo
+
+
+def test_done_with_nobody_picked_changes_nothing():
+    cid = make(name="zz Bins2", every_days=7)
+    ch, me = _states()
+    me.me = ""
+    asyncio.run(ch.done(cid))
+    assert "pick" in ch.notice.lower()
+    with Session(ENGINE) as s:
+        assert s.get(Chore, cid).last_done is None
+
+
+def test_done_records_the_picked_person_and_undo_takes_it_back():
+    cid = make(name="zz Bins3", every_days=7)
+    ch, me = _states()
+    me.me = "2"
+    before = ch.counts["2"]
+    asyncio.run(ch.done(cid))
+    with Session(ENGINE) as s:
+        assert s.exec(select(ChoreDone).where(ChoreDone.chore_id == cid)).one().user_id == 2
+    row = next(r for r in ch.rows if r.id == cid)
+    assert not row.due and row.can_undo and row.status.startswith("in 7 days")
+    assert ch.counts["2"] == before + 1
+    ch.undo(cid)
+    row = next(r for r in ch.rows if r.id == cid)
+    assert row.due and not row.can_undo and ch.counts["2"] == before
+
+
+def test_status_lines():
+    late = make(name="zz Late2", every_days=7, last_done=TODAY - dt.timedelta(days=9))
+    one = make(name="zz One", every_days=7, last_done=TODAY - dt.timedelta(days=8))
+    whenever = make(name="zz Kettle")
+    ch, _ = _states()
+    st = {r.id: r.status for r in ch.rows}
+    assert st[late] == "2 days late" and st[one] == "1 day late"
+    assert st[whenever] == "never done"
+    ids = [r.id for r in ch.rows]
+    assert ids.index(late) < ids.index(one) < ids.index(whenever), "most late first"
+
+
+def test_edit_checks_like_add():
+    cid = make(name="zz Edit", every_days=7)
+    ch, _ = _states()
+    ch.edit(cid, "every", "abc")
+    assert ch.notice
+    ch.edit(cid, "name", "  ")
+    ch.edit(cid, "every", "")
+    with Session(ENGINE) as s:
+        c = s.get(Chore, cid)
+        assert c.name == "zz Edit" and c.every_days is None
+
+
+def test_delete_removes_the_chore():
+    cid = make(name="zz Gone", every_days=7)
+    ch, _ = _states()
+    ch.delete(cid)
+    assert all(r.id != cid for r in ch.rows)
+
+
+def test_household_shows_chores_first_and_loads_them():
+    import test_pages
+    from hearth.pages import household as HH
+    assert HH.SECTIONS[0][0] == "chores"
+    assert "ChoreState.load" in test_pages.registration("/household")
+
+
 if __name__ == "__main__":
     try:
         for fn in (test_tables_exist_after_migrating,
@@ -135,7 +234,15 @@ if __name__ == "__main__":
                    test_undo_with_nothing_to_undo_is_a_no_op,
                    test_tally_counts_the_last_30_days_per_person,
                    test_deleting_a_chore_takes_its_history_with_it,
-                   test_due_names_most_late_first):
+                   test_due_names_most_late_first,
+                   test_add_refuses_an_empty_name_and_a_bad_interval,
+                   test_add_saves_and_shows_the_chore,
+                   test_done_with_nobody_picked_changes_nothing,
+                   test_done_records_the_picked_person_and_undo_takes_it_back,
+                   test_status_lines,
+                   test_edit_checks_like_add,
+                   test_delete_removes_the_chore,
+                   test_household_shows_chores_first_and_loads_them):
             fn()
             print(f"  ok  {fn.__name__}")
         print("chore checks passed")

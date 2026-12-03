@@ -11,6 +11,7 @@ a phone has them bookmarked.
 """
 import reflex as rx
 
+from . import chores as CH
 from . import games as G
 from . import plants as PL
 from . import shops as SH
@@ -47,7 +48,8 @@ def _apartment_map() -> rx.Component:
 
 # Order is by how often a thing needs doing, not alphabetical: a plant wants
 # water weekly, a trip happens once a year.
-SECTIONS = [("plants", "Plants", PL.section),
+SECTIONS = [("chores", "Chores", CH.section),
+            ("plants", "Plants", PL.section),
             ("shops", "Shopping", SH.section),
             ("games", "Games", G.section)]
 

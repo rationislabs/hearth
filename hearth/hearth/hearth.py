@@ -15,6 +15,7 @@ from .pages import shops as SH
 from .pages import books as BK
 from .pages import recipes as R
 from .pages import household as HH
+from .pages import chores as CH
 from .core import verdicts as V
 from .core import backup as BKP
 from .core import origin
@@ -515,7 +516,8 @@ themed_page(M.page, route="/music", title="Music", on_load=M.MusicState.load)
 themed_page(C.page, route="/convo", title="Conversation",
             on_load=C.ConvoState.load)
 themed_page(HH.page, route="/household", title="Household",
-            on_load=[PL.PlantState.load, SH.ShopState.load, G.GameState.load])
+            on_load=[CH.ChoreState.load, PL.PlantState.load, SH.ShopState.load,
+                     G.GameState.load])
 
 # Four routes were folded into /household. They still resolve, because
 # a phone has them bookmarked; the anchor lands on the right section.
