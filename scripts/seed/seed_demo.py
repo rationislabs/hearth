@@ -2,7 +2,8 @@
 """Made-up demo data, to try the app or take screenshots without a real ledger.
 
 Two invented people (Alex and Sam, living in Vienna), a few recipes, places on the
-dates map, games, plants and chores with two months of who did what. Only into an empty ledger in its own data folder:
+dates map, games, plants, chores with two months of who did what, and a budget
+with bills and two months of spending. Only into an empty ledger in its own data folder:
 
     export HEARTH_DATA_DIR=/tmp/hearth-demo
     (cd hearth && .venv/bin/python -m alembic upgrade head)
@@ -23,7 +24,8 @@ from sqlmodel import Session, select  # noqa: E402
 
 from hearth.core import household  # noqa: E402
 from hearth.core.models import (  # noqa: E402
-    Chore, ChoreDone, ConvoQuestion, DateEntry, Game, Place, Plant, Recipe, RecipeIngredient, RecipeStep, User,
+    Bill, BudgetCategory, Chore, ChoreDone, ConvoQuestion, DateEntry, Game, Place, Plant,
+    Recipe, RecipeIngredient, RecipeStep, Spend, User,
 )
 from hearth.core.state import ENGINE  # noqa: E402
 
@@ -73,7 +75,6 @@ GAMES = [
     ("Exit: The Abandoned Cabin", "detective", "1-4", False),
 ]
 
-# (name, species, room, water_days, last watered days ago)
 # (name, every N days or None for whenever, days since last done). A chore is
 # ticked every N days back from its last doing, for 60 days; whenever chores get
 # a tick on the listed days. Two are due on the seeding day, so the section shows it.
@@ -88,10 +89,28 @@ CHORES = [
     ("Descale the kettle", None, 40),
 ]
 
+# (name, species, room, water_days, last watered days ago)
 PLANTS = [
     ("Monty", "Monstera deliciosa", "living room", 7, 3),
     ("Fern", "Nephrolepis exaltata", "bathroom", 3, 4),
     ("Olive", "Olea europaea", "balcony", 10, 2),
+]
+
+# (name, euros, every N months, due day, due month)
+BILLS = [
+    ("Rent", 1150, 1, 1, None),
+    ("Electricity", 74, 1, 15, None),
+    ("Internet", 39, 1, 20, None),
+    ("Household insurance", 168, 12, 10, 3),
+]
+
+# (category, monthly limit in euros, [(note, euros)] picked from at random). Eating
+# out also gets a big dinner on the seeding day, so the section shows a row over.
+BUDGET = [
+    ("Groceries", 450, [("Billa", 46.2), ("Hofer", 31.8), ("Spar", 22.4), ("Naschmarkt", 18.5)]),
+    ("Eating out", 150, [("Lunch", 24.0), ("Pizza", 31.5), ("Café", 9.8)]),
+    ("Transport", 80, [("Wiener Linien top-up", 15.0), ("ÖBB to Graz", 39.9)]),
+    ("Home", 120, [("IKEA", 42.0), ("Drugstore", 17.3), ("Light bulbs", 8.9)]),
 ]
 
 
@@ -138,6 +157,25 @@ def main() -> None:
             back = range(ago, 61, every) if every else (ago,)
             s.add_all(ChoreDone(chore_id=c.id, user_id=who.choice((1, 2)),
                                 day=today - timedelta(days=d)) for d in back)
+        s.add_all(Bill(name=n, cents=e * 100, every_months=every, due_day=day, due_month=month)
+                  for n, e, every, day, month in BILLS)
+        pick = random.Random(11)
+        for name, limit, notes in BUDGET:
+            c = BudgetCategory(name=name, monthly_cents=limit * 100)
+            s.add(c)
+            s.flush()
+            for d in range(60, -1, -1):
+                if pick.random() < (0.45 if name == "Groceries" else 0.12):
+                    note, e = pick.choice(notes)
+                    s.add(Spend(day=today - timedelta(days=d), cents=round(e * 100),
+                                category_id=c.id, user_id=pick.choice((1, 1, 2)), note=note))
+            if today.day < 8:          # early in a month the random days leave it bare
+                for k, (note, e) in enumerate(notes[:2]):
+                    s.add(Spend(day=today.replace(day=1), cents=round(e * 100),
+                                category_id=c.id, user_id=1 + k % 2, note=note))
+            if name == "Eating out":
+                s.add(Spend(day=today, cents=16800, category_id=c.id, user_id=1,
+                            note="Anniversary dinner"))
         s.commit()
     print(f"demo ledger ready in {os.environ['HEARTH_DATA_DIR']}")
 
