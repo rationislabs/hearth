@@ -524,3 +524,23 @@ class ChoreDone(SQLModel, table=True):
     chore_id: int = Field(index=True)
     user_id: int = Field(foreign_key="user.id", index=True)   # 1 or 2, the two slots
     day: date = Field(default_factory=date.today, index=True)
+
+
+class BudgetCategory(SQLModel, table=True):
+    """A line of the shared budget on /admin, with one monthly limit."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True)
+    monthly_cents: int = 0
+
+
+class Spend(SQLModel, table=True):
+    """Money one person paid, split 50/50. A `settle` row is one person paying
+    the other back; the balance is always recomputed from these rows."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: date = Field(default_factory=date.today, index=True)
+    cents: int = 0
+    category_id: Optional[int] = Field(default=None, index=True)
+    """None for a settlement, or a spend whose category was deleted ("other")."""
+    user_id: int = Field(foreign_key="user.id", index=True)   # who paid, 1 or 2
+    note: str = ""
+    settle: bool = False

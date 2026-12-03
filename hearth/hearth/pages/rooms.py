@@ -14,12 +14,13 @@ from sqlmodel import Session, func, select
 
 from ..core import household as H
 from ..core import verdicts as V
-from ..core.models import (Bill, Book, Chore, MealPlan, Plant, Shop, StretchLog, Title,
+from ..core.models import (Bill, Book, BudgetCategory, Chore, MealPlan, Plant, Shop, StretchLog, Title,
                            WatchState, WorkoutSet)
 from ..core.profile import ProfileState
 from ..core.state import ENGINE
 from ..core.ui import page_shell
 from .admin import cycle_month, euros
+from .budget import month_bounds, spent_by_category
 from .chores import due_names
 
 
@@ -41,6 +42,15 @@ def home_lines(s: Session, today: dt.date) -> list[dict]:
                          f"{euros(sum(b.cents for b in due))}") if due
                         else f"all paid this month · {_plural(len(bills), 'bill')}"
                         if bills else "none saved yet"})
+
+    cats = s.exec(select(BudgetCategory)).all()
+    spent = spent_by_category(s, *month_bounds(today))
+    over = [c.name for c in cats if spent.get(c.id, 0) > c.monthly_cents]
+    so_far = (f"{euros(sum(spent.values())).removesuffix('.00')} of "
+              f"{euros(sum(c.monthly_cents for c in cats)).removesuffix('.00')} spent")
+    out.append({"title": "Budget", "href": "/admin#budget", "hot": bool(over),
+                "line": f"over: {', '.join(over)} · {so_far}" if over
+                        else f"{so_far} this month" if cats else "no categories yet"})
 
     thirsty = []
     for p in s.exec(select(Plant).where(Plant.wishlist == False,           # noqa: E712

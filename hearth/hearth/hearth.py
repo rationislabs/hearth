@@ -16,6 +16,7 @@ from .pages import books as BK
 from .pages import recipes as R
 from .pages import household as HH
 from .pages import chores as CH
+from .pages import budget as BU
 from .core import verdicts as V
 from .core import backup as BKP
 from .core import origin
@@ -538,7 +539,8 @@ themed_page(US.page, route="/us", title="Us", on_load=US.UsState.load)
 app.add_page(rx.fragment, route="/together", title="Us", on_load=rx.redirect("/us"))
 themed_page(RM.home_page, route="/home", title="Home", on_load=RM.RoomState.load_home)
 themed_page(RM.me_page, route="/me", title="Me", on_load=RM.RoomState.load_me)
-themed_page(AD.page, route="/admin", title="Admin", on_load=AD.AdminState.load)
+themed_page(AD.page, route="/admin", title="Admin",
+            on_load=[BU.BudgetState.load, AD.AdminState.load])
 themed_page(FT.page, route="/fitness", title="Fitness", on_load=FT.FitnessState.load)
 themed_page(SU.setup_page, route="/setup", title="Setup", on_load=SU.SetupState.load)
 themed_page(SU.settings_page, route="/settings", title="Settings",

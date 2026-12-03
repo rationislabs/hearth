@@ -244,8 +244,10 @@ def _bill_row(r: rx.Var) -> rx.Component:
 
 
 def page() -> rx.Component:
+    from . import budget as BU        # budget imports euros/parse_cents from here
     return page_shell(
         "Admin", "/admin",
+        rx.box(BU.section(), id="budget", width="100%"),
         notice_toast(AdminState.notice),
         rx.heading("Bills", size="5", as_="h2", class_name="block-head"),
         toolbar(
