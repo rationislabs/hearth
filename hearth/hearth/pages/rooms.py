@@ -14,12 +14,13 @@ from sqlmodel import Session, func, select
 
 from ..core import household as H
 from ..core import verdicts as V
-from ..core.models import (Bill, Book, MealPlan, Plant, Shop, StretchLog, Title,
+from ..core.models import (Bill, Book, Chore, MealPlan, Plant, Shop, StretchLog, Title,
                            WatchState, WorkoutSet)
 from ..core.profile import ProfileState
 from ..core.state import ENGINE
 from ..core.ui import page_shell
 from .admin import cycle_month, euros
+from .chores import due_names
 
 
 def _plural(n: int, one: str, many: str | None = None) -> str:
@@ -51,6 +52,14 @@ def home_lines(s: Session, today: dt.date) -> list[dict]:
                 "line": ("water " + ", ".join(thirsty[:3])
                          + (f" and {len(thirsty) - 3} more" if len(thirsty) > 3 else ""))
                         if thirsty else "nothing needs water"})
+
+    due = due_names(s, today)
+    out.append({"title": "Chores", "href": "/household#chores", "hot": bool(due),
+                "line": ("due: " + ", ".join(due[:3])
+                         + (f" and {len(due) - 3} more" if len(due) > 3 else ""))
+                        if due else "nothing due"
+                        if s.exec(select(func.count()).select_from(Chore)).one()
+                        else "none saved yet"})
 
     week = [today + dt.timedelta(days=d) for d in range(7)]
     planned = {m.day for m in s.exec(select(MealPlan).where(

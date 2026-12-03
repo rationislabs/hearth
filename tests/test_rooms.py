@@ -14,7 +14,7 @@ import _db  # first: never the real hearth.db
 _db.migrate()
 
 from hearth.core import verdicts as V             # noqa: E402
-from hearth.core.models import Game, Place, Recipe, Title, Verdict  # noqa: E402
+from hearth.core.models import Chore, Game, Place, Recipe, Title, Verdict  # noqa: E402
 from hearth.core.profile import ProfileState      # noqa: E402
 from hearth.core.state import ENGINE              # noqa: E402
 from hearth.pages import rooms as RO              # noqa: E402
@@ -95,10 +95,30 @@ def test_home_and_me_lines_compute_and_link():
     with Session(ENGINE) as s:
         home = RO.home_lines(s, dt.date.today())
         me = RO.me_lines(s, dt.date.today())
-    assert {"Bills", "Plants", "Dinners", "Shopping"} <= {r["title"] for r in home}
+    assert {"Bills", "Plants", "Chores", "Dinners", "Shopping"} <= {r["title"] for r in home}
     assert {"Carry on with", "Reading", "Fitness today"} <= {r["title"] for r in me}
     for r in home + me:
         assert r["href"].startswith("/") and r["line"], r
+
+
+def test_home_chores_line_names_what_is_due():
+    today = dt.date.today()
+    with Session(ENGINE) as s:
+        made = [Chore(name="zz Due chore", every_days=1, last_done=today - dt.timedelta(days=2))]
+        made += [Chore(name=f"zz Due {i}", every_days=1) for i in range(3)]
+        s.add_all(made)
+        s.commit()
+        try:
+            line = next(r for r in RO.home_lines(s, today) if r["title"] == "Chores")
+            assert line["hot"] and line["href"] == "/household#chores"
+            assert line["line"].startswith("due: zz Due chore, "), "most late first"
+            assert line["line"].endswith(" and 1 more"), line["line"]
+        finally:
+            for c in made:
+                s.delete(c)
+            s.commit()
+        line = next(r for r in RO.home_lines(s, today) if r["title"] == "Chores")
+        assert not line["hot"] and line["line"] in ("nothing due", "none saved yet")
 
 
 def test_each_room_renders_what_it_is_for():
@@ -113,6 +133,7 @@ if __name__ == "__main__":
     for fn in (test_the_deck_skips_my_votes_and_leads_with_the_others_yes,
                test_the_deck_deals_for_the_picked_person_and_finds_matches,
                test_home_and_me_lines_compute_and_link,
+               test_home_chores_line_names_what_is_due,
                test_each_room_renders_what_it_is_for):
         fn()
         print(f"  ok  {fn.__name__}")
