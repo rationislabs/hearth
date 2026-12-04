@@ -74,6 +74,12 @@ def euros(cents: int) -> str:
     return f"€{cents / 100:,.2f}"
 
 
+def _budget_reload():
+    """The budget's bills line is the same monthly average as the summary here."""
+    from .budget import BudgetState      # budget imports euros/parse_cents from here
+    return BudgetState.load
+
+
 @dataclasses.dataclass
 class BillRow:
     id: int
@@ -151,6 +157,7 @@ class AdminState(rx.State):
                 s.add(b)
                 s.commit()
         self.load()
+        return _budget_reload()
 
     @rx.event
     def set_new_bill(self, v: str):
@@ -183,6 +190,7 @@ class AdminState(rx.State):
         self.new_bill = self.new_amount = self.new_due = ""
         self.load()
         self.notice = f"added {name}"
+        return _budget_reload()
 
     @rx.event
     def toggle_paid(self, bid: int):
@@ -214,6 +222,7 @@ class AdminState(rx.State):
                 s.commit()
         self.load()
         self.notice = "removed"
+        return _budget_reload()
 
 
 def _bill_row(r: rx.Var) -> rx.Component:

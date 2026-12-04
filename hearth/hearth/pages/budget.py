@@ -49,16 +49,18 @@ def add_spend(s: Session, cents: int, category_id: int | None, user_id: int,
     s.commit()
 
 
-def _month_spends(s: Session, first: dt.date, last: dt.date) -> list[Spend]:
-    return list(s.exec(select(Spend).where(Spend.settle == False,      # noqa: E712
-                                           Spend.day >= first, Spend.day <= last)
+def _month_rows(s: Session, first: dt.date, last: dt.date) -> list[Spend]:
+    """Spends and settlements in [first, last], newest first."""
+    return list(s.exec(select(Spend).where(Spend.day >= first, Spend.day <= last)
                        .order_by(col(Spend.day).desc(), col(Spend.id).desc())).all())
 
 
 def spent_by_category(s: Session, first: dt.date, last: dt.date) -> dict[int | None, int]:
     """Cents per category id in [first, last]; None is "other"."""
     out: dict[int | None, int] = {}
-    for sp in _month_spends(s, first, last):
+    for sp in _month_rows(s, first, last):
+        if sp.settle:
+            continue
         out[sp.category_id] = out.get(sp.category_id, 0) + sp.cents
     return out
 
@@ -144,6 +146,7 @@ def _short(cents: int) -> str:
 
 class BudgetState(rx.State):
     offset: int = 0                       # months back from this one
+    _owed: int = 0                        # the balance the section last showed
     month_label: str = ""
     rows: list[BudgetRow] = []
     bills_text: str = ""
@@ -169,7 +172,7 @@ class BudgetState(rx.State):
             cats = s.exec(select(BudgetCategory).order_by(BudgetCategory.name)).all()
             spent = spent_by_category(s, first, last)
             bills = bills_per_month(s)
-            month = _month_spends(s, first, last)
+            month = _month_rows(s, first, last)
             owed = balance(s)
         known = {c.id for c in cats}
         rows = []
@@ -177,7 +180,7 @@ class BudgetState(rx.State):
             n = spent.get(c.id, 0)
             rows.append(BudgetRow(id=c.id, name=c.name, spent=_short(n),
                                   limit=f"of {_short(c.monthly_cents)}",
-                                  limit_raw=f"{c.monthly_cents / 100:g}",
+                                  limit_raw=f"{c.monthly_cents / 100:.2f}".removesuffix(".00"),
                                   left=(f"{_short(n - c.monthly_cents)} over"
                                         if n > c.monthly_cents
                                         else f"{_short(c.monthly_cents - n)} left"),
@@ -193,17 +196,24 @@ class BudgetState(rx.State):
         self.total_text = f"{_short(sum(spent.values()) + bills)} of {_short(plan)}"
         by = {1: 0, 2: 0}
         for sp in month:
+            if sp.settle:
+                continue
             by[sp.user_id] = by.get(sp.user_id, 0) + sp.cents
         self.paid_text = (f"{_who(names, 1)} paid {_short(by[1])} · "
                           f"{_who(names, 2)} paid {_short(by[2])}")
         cat_name = {c.id: c.name for c in cats}
         self.spends = [SpendRow(id=sp.id, day=sp.day.strftime("%-d %b"),
-                                category=cat_name.get(sp.category_id, "other"),
-                                note=sp.note, amount=euros(sp.cents),
-                                who=_who(names, sp.user_id)) for sp in month]
+                                category="settled up" if sp.settle
+                                else cat_name.get(sp.category_id, "other"),
+                                note=(f"{_who(names, sp.user_id)} paid "
+                                      f"{_who(names, 3 - sp.user_id)} back") if sp.settle
+                                else sp.note,
+                                amount=euros(sp.cents), who=_who(names, sp.user_id))
+                       for sp in month]
         self.categories = [CatOption(id=str(c.id), name=c.name) for c in cats]
         self.balance_text = balance_line(owed, names)
         self.can_settle = owed != 0
+        self._owed = owed
 
     @rx.event
     def step(self, by: int):
@@ -240,6 +250,9 @@ class BudgetState(rx.State):
         if profile.me not in H.SLOTS:
             self.notice = "pick who you are at the top first"
             return
+        if self.offset:
+            self.notice = "go back to this month to add a spend"
+            return
         try:
             cents = parse_amount(self.new_amount)
         except ValueError as e:
@@ -258,7 +271,7 @@ class BudgetState(rx.State):
     def remove_spend(self, spend_id: int):
         with Session(ENGINE) as s:
             sp = s.get(Spend, spend_id)
-            if sp is not None and not sp.settle:
+            if sp is not None:              # a settlement too: the balance is recomputed
                 s.delete(sp)
                 s.commit()
         self.load()
@@ -266,11 +279,18 @@ class BudgetState(rx.State):
 
     @rx.event
     def settle_up(self):
+        """Settles the balance on screen; if it moved since (the other phone
+        logged a spend), shows the new one instead of paying it unseen."""
+        if self.offset:
+            self.notice = "go back to this month to settle up"
+            return
         with Session(ENGINE) as s:
-            paid = settle(s, dt.date.today())
+            changed = balance(s) != self._owed
+            paid = 0 if changed else settle(s, dt.date.today())
         line = self.balance_text
         self.load()
-        self.notice = f"settled: {line}" if paid else "already square"
+        self.notice = (f"the balance changed: {self.balance_text}. Check it and press again"
+                       if changed else f"settled: {line}" if paid else "already square")
 
     @rx.event
     def add_category(self):
@@ -390,13 +410,13 @@ def section() -> rx.Component:
         ),
         rx.hstack(
             rx.text(BudgetState.balance_text, size="2", weight="bold", class_name="tnum"),
-            rx.cond(BudgetState.can_settle,
+            rx.cond(BudgetState.can_settle & (BudgetState.offset == 0),
                     rx.button("Settle up", size="1", variant="surface",
                               on_click=BudgetState.settle_up),
                     rx.fragment()),
             align="center", spacing="3",
         ),
-        rx.hstack(
+        rx.cond(BudgetState.offset == 0, rx.hstack(
             rx.input(placeholder="€ amount", value=BudgetState.new_amount,
                      aria_label="Amount spent", on_change=BudgetState.set_new_amount,
                      width="7rem"),
@@ -415,8 +435,8 @@ def section() -> rx.Component:
                       on_click=BudgetState.toggle_edit, size="1",
                       variant=rx.cond(BudgetState.edit_mode, "solid", "surface")),
             width="100%", align="center", spacing="2", wrap="wrap",
-        ),
-        rx.cond(BudgetState.edit_mode,
+        ), rx.fragment()),
+        rx.cond(BudgetState.edit_mode & (BudgetState.offset == 0),
                 rx.hstack(
                     rx.input(placeholder="New category", value=BudgetState.new_cat_name,
                              aria_label="New category",

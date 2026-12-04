@@ -198,6 +198,68 @@ def test_category_limit_is_checked():
     assert [r.name for r in b.rows] == ["Fun"]
 
 
+def test_settle_up_from_a_stale_tab_rechecks_instead_of_paying_a_new_amount():
+    wipe()
+    b, me = _states()
+    with Session(ENGINE) as s:
+        B.add_spend(s, 2000, None, 1, "", TODAY)          # Sam owes Alex 10
+    b.load()
+    with Session(ENGINE) as s:
+        B.add_spend(s, 5000, None, 2, "", TODAY)          # meanwhile, on Sam's phone
+    b.settle_up()
+    with Session(ENGINE) as s:
+        assert not s.exec(select(Spend).where(Spend.settle == True)).all()   # noqa: E712
+    assert "changed" in b.notice and b.balance_text.endswith("owes person 2 €15.00")
+    b.settle_up()                                         # now on the shown amount
+    with Session(ENGINE) as s:
+        assert B.balance(s) == 0
+    assert "€15.00" in b.notice
+
+
+def test_a_settle_up_is_listed_and_removing_it_restores_the_balance():
+    wipe()
+    b, _ = _states()
+    with Session(ENGINE) as s:
+        B.add_spend(s, 4680, None, 1, "", TODAY)
+    b.load()
+    b.settle_up()
+    row = next(sp for sp in b.spends if sp.category == "settled up")
+    assert row.amount == "€23.40"
+    b.remove_spend(row.id)
+    assert b.balance_text.endswith("€23.40") and b.can_settle
+
+
+def test_changing_a_bill_reloads_the_budget_too():
+    from hearth.pages import admin as AD
+    root = rx.State(_reflex_internal_init=True)
+    adm = root.get_substate(AD.AdminState.get_full_name().split(".")[1:])
+    adm.new_bill, adm.new_amount = "zz Gym", "60"
+    out = adm.add_bill()
+    assert "BudgetState.load" in repr(out), out
+
+
+def test_the_limit_box_holds_the_exact_limit():
+    wipe()
+    cat("Big", 1234567)
+    b, _ = _states()
+    assert b.rows[0].limit_raw == "12345.67"
+
+
+def test_earlier_months_are_read_only_apart_from_remove():
+    wipe()
+    b, me = _states()
+    me.me = "1"
+    with Session(ENGINE) as s:
+        B.add_spend(s, 1000, None, 1, "", TODAY)
+    b.step(-1)
+    b.new_amount = "5"
+    asyncio.run(b.add_spend())
+    b.settle_up()
+    with Session(ENGINE) as s:
+        assert len(s.exec(select(Spend)).all()) == 1
+    assert b.offset == -1 and "this month" in b.notice
+
+
 def test_admin_shows_budget_and_loads_it():
     import test_pages
     assert "BudgetState.load" in test_pages.registration("/admin")
@@ -218,6 +280,11 @@ if __name__ == "__main__":
                    test_add_spend_shows_in_the_month_and_the_balance,
                    test_earlier_month_shows_its_own_spends,
                    test_category_limit_is_checked,
+                   test_settle_up_from_a_stale_tab_rechecks_instead_of_paying_a_new_amount,
+                   test_a_settle_up_is_listed_and_removing_it_restores_the_balance,
+                   test_changing_a_bill_reloads_the_budget_too,
+                   test_the_limit_box_holds_the_exact_limit,
+                   test_earlier_months_are_read_only_apart_from_remove,
                    test_admin_shows_budget_and_loads_it):
             fn()
             print(f"  ok  {fn.__name__}")
