@@ -149,6 +149,25 @@ def test_home_budget_line_says_what_is_over():
             s.commit()
 
 
+def test_me_checkin_line_is_for_the_picked_person_only():
+    from hearth.core.models import CheckIn
+    today = dt.date.today()
+    with Session(ENGINE) as s:
+        line = next(r for r in RO.me_lines(s, today, "") if r["title"] == "Check-in")
+        assert not line["hot"] and line["href"] == "/checkin" and "pick" in line["line"]
+        row = CheckIn(user_id=2, day=today, mood=4, connection=4, note="private")
+        s.add(row)
+        s.commit()
+        try:
+            one = next(r for r in RO.me_lines(s, today, "1") if r["title"] == "Check-in")
+            two = next(r for r in RO.me_lines(s, today, "2") if r["title"] == "Check-in")
+            assert one["hot"] and one["line"] == "not yet today"
+            assert not two["hot"] and two["line"] == "done today"
+        finally:
+            s.delete(row)
+            s.commit()
+
+
 def test_each_room_renders_what_it_is_for():
     us = str(US.page().render())
     assert "deck-votes" in us and "data-vote" in us and "You both want" in us
@@ -163,6 +182,7 @@ if __name__ == "__main__":
                test_home_and_me_lines_compute_and_link,
                test_home_chores_line_names_what_is_due,
                test_home_budget_line_says_what_is_over,
+               test_me_checkin_line_is_for_the_picked_person_only,
                test_each_room_renders_what_it_is_for):
         fn()
         print(f"  ok  {fn.__name__}")
