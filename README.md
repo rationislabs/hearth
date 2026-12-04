@@ -22,9 +22,9 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 |---|---|
 | ![Us: one card at a time to vote on, and everything you both said yes to](docs/screenshots/us.png) | ![A recipe's ingredients and steps, with Start cooking](docs/screenshots/recipe.png) |
 
-| Chores | |
+| Chores | Budget |
 |---|---|
-| ![Chores: what is due or late, who did each one last, and each person's count for the last 30 days](docs/screenshots/chores.png) | |
+| ![Chores: what is due or late, who did each one last, and each person's count for the last 30 days](docs/screenshots/chores.png) | ![Budget: this month per category against its limit, the bills as one fixed line, and who owes whom](docs/screenshots/budget.png) |
 
 ## Pages
 
@@ -32,7 +32,7 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 |---|---|
 | `/` | Tonight: one place, one recipe, one question, one game and one show, dealt as cards (reshuffle any one), a wheel of up to ten photos, an outfit and the photo gallery |
 | `/us` | The vote deck: one card at a time from places, films, recipes and games, the other person's yeses first (buttons, arrow keys or a swipe), and everything you both said yes to |
-| `/home` | What needs doing: bills unpaid this month, thirsty plants, chores due, dinners not planned |
+| `/home` | What needs doing: bills unpaid this month, budget categories over their limit, thirsty plants, chores due, dinners not planned |
 | `/me` | Your own things: what you are watching and reading, today's workout and stretch |
 | `/library` | Films, series and anime, with watch progress and optional TMDB descriptions |
 | `/books` | Four shelves: want to buy, want to read, reading, read |
@@ -41,7 +41,7 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 | `/music` | Spotify playlists mirrored locally, tagged by vibe via Last.fm |
 | `/convo` | Conversation questions, one at a time, filtered by audience and depth |
 | `/household` | Chores (either of you ticks one off; who did how many in the last 30 days), plants and watering, shops worth remembering, games, and two to play on one screen: Pong and Connect with Words |
-| `/admin` | Bills: amount, how often, the month it falls due, and whether this one is paid |
+| `/admin` | Budget (categories with a monthly limit, who paid for what, split 50/50, Settle up) and bills: amount, how often, the month it falls due, and whether this one is paid |
 | `/fitness` | Log sets with last time and your best shown as you type, and guided stretch routines with a timer and a streak |
 
 The bar has four rooms: Tonight, Us (the vote deck, dates, conversation), Home (overview,
