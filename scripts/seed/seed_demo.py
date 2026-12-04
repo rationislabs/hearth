@@ -3,7 +3,7 @@
 
 Two invented people (Alex and Sam, living in Vienna), a few recipes, places on the
 dates map, games, plants, chores with two months of who did what, and a budget
-with bills and two months of spending. Only into an empty ledger in its own data folder:
+with bills and two months of spending, and eight weeks of private check-ins. Only into an empty ledger in its own data folder:
 
     export HEARTH_DATA_DIR=/tmp/hearth-demo
     (cd hearth && .venv/bin/python -m alembic upgrade head)
@@ -24,7 +24,7 @@ from sqlmodel import Session, select  # noqa: E402
 
 from hearth.core import household  # noqa: E402
 from hearth.core.models import (  # noqa: E402
-    Bill, BudgetCategory, Chore, ChoreDone, ConvoQuestion, DateEntry, Game, Place, Plant,
+    Bill, BudgetCategory, CheckIn, Chore, ChoreDone, ConvoQuestion, DateEntry, Game, Place, Plant,
     Recipe, RecipeIngredient, RecipeStep, Spend, User,
 )
 from hearth.core.state import ENGINE  # noqa: E402
@@ -95,6 +95,10 @@ PLANTS = [
     ("Fern", "Nephrolepis exaltata", "bathroom", 3, 4),
     ("Olive", "Olea europaea", "balcony", 10, 2),
 ]
+
+# Notes on some of Alex's check-ins; the screenshot is taken as Alex.
+CHECKIN_NOTES = ["long day, early night", "walk along the Donaukanal", "work deadline",
+                 "cooked together, nice evening", "slept badly", ""]
 
 # (name, euros, every N months, due day, due month)
 BILLS = [
@@ -176,6 +180,15 @@ def main() -> None:
             if name == "Eating out":
                 s.add(Spend(day=today, cents=16800, category_id=c.id, user_id=1,
                             note="Anniversary dinner"))
+        feel = random.Random(5)
+        for back in range(55, -1, -1):           # eight weeks; Sam has not checked in today
+            for uid in (1, 2):
+                if (uid == 2 and back == 0) or (back and feel.random() < 0.3):
+                    continue
+                s.add(CheckIn(user_id=uid, day=today - timedelta(days=back),
+                              mood=feel.choice((2, 3, 3, 4, 4, 5)),
+                              connection=feel.choice((3, 4, 4, 5)),
+                              note=feel.choice(CHECKIN_NOTES) if uid == 1 else ""))
         s.commit()
     print(f"demo ledger ready in {os.environ['HEARTH_DATA_DIR']}")
 

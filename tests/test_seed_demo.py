@@ -53,6 +53,13 @@ def test_fills_an_empty_ledger():
         assert any(spent.get(c.id, 0) > c.monthly_cents for c in cats), "a row over its limit"
         assert {sp.user_id for sp in s.exec(select(Spend)).all()} == {1, 2}
         assert B.balance(s) != 0, "the screenshot needs a Settle up"
+        from hearth.core.models import CheckIn
+        from hearth.pages import checkin as CK
+        rows = s.exec(select(CheckIn)).all()
+        assert {r.user_id for r in rows} == {1, 2}
+        assert all(1 <= r.mood <= 5 and 1 <= r.connection <= 5 for r in rows)
+        assert CK.done_today(s, today) == {1: True, 2: False}, "Alex done, Sam not yet"
+        assert all(w[1] is not None for w in CK.weekly(s, 1, today)), "8 full weeks for the trend"
 
 
 def test_never_twice_and_never_into_a_real_ledger():
