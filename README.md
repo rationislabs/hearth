@@ -26,6 +26,10 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 |---|---|
 | ![Chores: what is due or late, who did each one last, and each person's count for the last 30 days](docs/screenshots/chores.png) | ![Budget: this month per category against its limit, the bills as one fixed line, and who owes whom](docs/screenshots/budget.png) |
 
+| Check-in | |
+|---|---|
+| ![Check-in: today's mood and closeness, the question of the week, and your own last eight weeks](docs/screenshots/checkin.png) | |
+
 ## Pages
 
 | Route | What it holds |
@@ -33,18 +37,19 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 | `/` | Tonight: one place, one recipe, one question, one game and one show, dealt as cards (reshuffle any one), a wheel of up to ten photos, an outfit and the photo gallery |
 | `/us` | The vote deck: one card at a time from places, films, recipes and games, the other person's yeses first (buttons, arrow keys or a swipe), and everything you both said yes to |
 | `/home` | What needs doing: bills unpaid this month, budget categories over their limit, thirsty plants, chores due, dinners not planned |
-| `/me` | Your own things: what you are watching and reading, today's workout and stretch |
+| `/me` | Your own things: what you are watching and reading, today's workout and stretch, whether you checked in today |
 | `/library` | Films, series and anime, with watch progress and optional TMDB descriptions |
 | `/books` | Four shelves: want to buy, want to read, reading, read |
 | `/recipes`, `/meal-plan` | Recipes with ingredients and steps, a cook mode, a cook log and a weekly plan |
 | `/dates` | Places you want to go, a map, the log of dates you went on, and trips |
 | `/music` | Spotify playlists mirrored locally, tagged by vibe via Last.fm |
 | `/convo` | Conversation questions, one at a time, filtered by audience and depth |
+| `/checkin` | A daily check-in: how you feel and how close you feel, a private note, your last eight weeks, and a question of the week to talk about. Entries are yours alone; the other person sees only that you checked in today. There is no login, so this rests on the header picker: privacy by agreement, not by password |
 | `/household` | Chores (either of you ticks one off; who did how many in the last 30 days), plants and watering, shops worth remembering, games, and two to play on one screen: Pong and Connect with Words |
 | `/admin` | Budget (categories with a monthly limit, who paid for what, split 50/50, Settle up) and bills: amount, how often, the month it falls due, and whether this one is paid |
 | `/fitness` | Log sets with last time and your best shown as you type, and guided stretch routines with a timer and a streak |
 
-The bar has four rooms: Tonight, Us (the vote deck, dates, conversation), Home (overview,
+The bar has four rooms: Tonight, Us (the vote deck, dates, conversation, check-in), Home (overview,
 household, recipes, meal plan, admin) and Me (overview, fitness, library, books, music).
 Every route still works on its own, so bookmarks keep working. Most lists carry a
 per-person want-to-try vote, a 1-10 rating and notes, edited in place.
