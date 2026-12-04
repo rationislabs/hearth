@@ -27,6 +27,14 @@ def test_amounts_read_as_euros():
     assert A.euros(123456) == "€1,234.56"
 
 
+def test_absurd_amounts_are_refused_not_crashed_on():
+    """inf, nan and numbers past any household budget used to raise in round()
+    or in SQLite's integer column, and the page showed a generic error."""
+    for text in ("inf", "-inf", "nan", "1e400", "1e17", "1_000"):
+        assert A.parse_cents(text) is None, text
+    assert A.parse_cents("9999999,99") == 999999999
+
+
 def test_a_bill_falls_due_on_its_own_cycle():
     import datetime as dt
     d = dt.date
@@ -71,7 +79,8 @@ def test_paid_is_this_month_only():
 
 
 if __name__ == "__main__":
-    for fn in (test_amounts_read_as_euros, test_a_bill_falls_due_on_its_own_cycle,
+    for fn in (test_amounts_read_as_euros, test_absurd_amounts_are_refused_not_crashed_on,
+               test_a_bill_falls_due_on_its_own_cycle,
                test_paid_is_this_month_only):
         fn()
         print(f"  ok  {fn.__name__}")

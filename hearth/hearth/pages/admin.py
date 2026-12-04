@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import re
 
 import reflex as rx
 from sqlmodel import Session, select
@@ -62,12 +63,17 @@ def next_due(today: dt.date, every: int, due_month: int | None,
     return d
 
 
+AMOUNT = re.compile(r"-?[0-9]{1,7}(?:[.,][0-9]{1,2})?")
+
+
 def parse_cents(text: str) -> int | None:
-    """"12,50", "12.5" or "12" as cents; None for anything else."""
-    try:
-        return round(float(text.strip().replace("€", "").replace(",", ".")) * 100)
-    except ValueError:
+    """"12,50", "12.5" or "12" as cents; None for anything else, including
+    inf, nan, 1e5, 1_000 and amounts of ten million euros or more, which
+    float() would take and round() or SQLite would then choke on."""
+    t = text.strip().replace("€", "").strip()
+    if not AMOUNT.fullmatch(t):
         return None
+    return round(float(t.replace(",", ".")) * 100)
 
 
 def euros(cents: int) -> str:
