@@ -260,6 +260,20 @@ def test_earlier_months_are_read_only_apart_from_remove():
     assert b.offset == -1 and "this month" in b.notice
 
 
+def test_a_spend_from_a_stale_tab_never_lands_in_a_deleted_category():
+    wipe()
+    g = cat("Home", 1000)
+    b, me = _states()
+    me.me = "1"
+    with Session(ENGINE) as s:
+        B.delete_category(s, g)                  # deleted in another tab
+    b.new_amount, b.new_category = "42", str(g)  # this tab still offers it
+    asyncio.run(b.add_spend())
+    with Session(ENGINE) as s:
+        assert s.exec(select(Spend)).one().category_id is None
+    assert "other" in b.notice
+
+
 def test_admin_shows_budget_and_loads_it():
     import test_pages
     assert "BudgetState.load" in test_pages.registration("/admin")
@@ -285,6 +299,7 @@ if __name__ == "__main__":
                    test_changing_a_bill_reloads_the_budget_too,
                    test_the_limit_box_holds_the_exact_limit,
                    test_earlier_months_are_read_only_apart_from_remove,
+                   test_a_spend_from_a_stale_tab_never_lands_in_a_deleted_category,
                    test_admin_shows_budget_and_loads_it):
             fn()
             print(f"  ok  {fn.__name__}")

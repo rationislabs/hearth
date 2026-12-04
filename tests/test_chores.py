@@ -255,6 +255,16 @@ def test_a_second_refused_edit_still_says_so():
     assert ch.notice and ch.notice != first, "the toast only re-shows on new text"
 
 
+def test_done_on_a_chore_deleted_elsewhere_says_so():
+    cid = make(name="zz Gone2", every_days=7)
+    ch, me = _states()
+    me.me = "1"
+    with Session(ENGINE) as s:
+        C.delete_chore(s, cid)
+    asyncio.run(ch.done(cid))
+    assert ch.notice == "that chore was deleted"
+
+
 def test_household_shows_chores_first_and_loads_them():
     import test_pages
     from hearth.pages import household as HH
@@ -282,7 +292,8 @@ if __name__ == "__main__":
                    test_household_shows_chores_first_and_loads_them,
                    test_double_undo_or_a_stale_tab_removes_only_the_tick_it_showed,
                    test_undo_is_offered_only_for_a_tick_made_today,
-                   test_a_second_refused_edit_still_says_so):
+                   test_a_second_refused_edit_still_says_so,
+                   test_done_on_a_chore_deleted_elsewhere_says_so):
             fn()
             print(f"  ok  {fn.__name__}")
         print("chore checks passed")

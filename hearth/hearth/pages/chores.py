@@ -50,14 +50,16 @@ def parse_every(text: str) -> int | None:
     return n
 
 
-def tick(s: Session, chore_id: int, user_id: int, today: dt.date) -> None:
+def tick(s: Session, chore_id: int, user_id: int, today: dt.date) -> bool:
+    """False when the chore no longer exists (deleted in another tab)."""
     c = s.get(Chore, chore_id)
     if c is None:
-        return
+        return False
     s.add(ChoreDone(chore_id=chore_id, user_id=user_id, day=today))
     c.last_done = max(c.last_done or today, today)
     s.add(c)
     s.commit()
+    return True
 
 
 def undo(s: Session, chore_id: int, done_id: int | None = None) -> bool:
@@ -212,9 +214,9 @@ class ChoreState(rx.State):
             self.notice = "pick who you are at the top first"
             return
         with Session(ENGINE) as s:
-            tick(s, chore_id, int(profile.me), dt.date.today())
+            ticked = tick(s, chore_id, int(profile.me), dt.date.today())
         self.load()
-        self.notice = "done"
+        self.notice = "done" if ticked else "that chore was deleted"
 
     @rx.event
     def undo(self, chore_id: int, done_id: int):

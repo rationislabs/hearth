@@ -261,11 +261,15 @@ class BudgetState(rx.State):
         cid = int(self.new_category) if self.new_category in {c.id for c in self.categories} \
             else None
         with Session(ENGINE) as s:
-            add_spend(s, cents, cid, int(profile.me), self.new_note, dt.date.today())
+            # deleted in another tab: its id could be reused by the next new category
+            gone = cid is not None and s.get(BudgetCategory, cid) is None
+            add_spend(s, cents, None if gone else cid, int(profile.me), self.new_note,
+                      dt.date.today())
         self.new_amount = self.new_note = ""
         self.offset = 0
         self.load()
-        self.notice = f"added {euros(cents)}"
+        self.notice = (f"added {euros(cents)} under other: that category was deleted" if gone
+                       else f"added {euros(cents)}")
 
     @rx.event
     def remove_spend(self, spend_id: int):
