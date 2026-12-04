@@ -42,16 +42,22 @@ class ProfileState(rx.State):
         self.me = slot
         # Most pages read `me` in the browser and redraw on their own. Us, Me and Check-in
         # compute theirs for one person on the server, so they reload.
-        path = self.router.page.path
-        if path == "/us":
-            from ..pages.us import UsState               # pages import this module
-            return UsState.load
-        if path == "/me":
-            from ..pages.rooms import RoomState
-            return RoomState.load_me
-        if path == "/checkin":                          # private: never keep the other's rows
-            from ..pages.checkin import CheckinState
-            return CheckinState.load
+        return reload_for(self.router.page.path)
+
+
+def reload_for(path: str):
+    """What a pick on `path` reloads. Check-in rows are private, so every pick
+    clears them, and /checkin itself reloads them for the new person."""
+    from ..pages.checkin import CheckinState             # pages import this module
+    if path == "/checkin":
+        return CheckinState.load
+    if path == "/us":
+        from ..pages.us import UsState
+        return [UsState.load, CheckinState.clear]
+    if path == "/me":
+        from ..pages.rooms import RoomState
+        return [RoomState.load_me, CheckinState.clear]
+    return CheckinState.clear
 
 
 def toggle() -> rx.Component:

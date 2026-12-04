@@ -174,6 +174,46 @@ def test_route_nav_and_reload_on_pick():
     assert '"/checkin"' in src and "CheckinState.load" in src
 
 
+def test_a_stale_tab_after_a_switch_neither_shows_nor_saves_the_old_persons_entry():
+    wipe()
+    with Session(ENGINE) as s:
+        C.save(s, 1, TODAY, 2, 4, "alex today")
+    c, me = _states()
+    me.me = "1"
+    _load(c)
+    assert c.owner == "1"
+    me.me = "2"                     # switched in another tab: this one only syncs `me`
+    import asyncio
+    asyncio.run(c.save_entry())
+    with Session(ENGINE) as s:
+        assert not s.exec(select(CheckIn).where(CheckIn.user_id == 2)).all()
+    assert c.owner == "2" and c.note == "" and "switched" in c.notice
+    src = str(C.page().render())
+    assert "owner" in src, "the private block must be hidden while owner != me"
+
+
+def test_picking_anywhere_clears_or_reloads_the_checkin_state():
+    from hearth.core import profile as P
+    for path, want in (("/home", "CheckinState.clear"), ("/me", "CheckinState.clear"),
+                       ("/me", "RoomState.load_me"), ("/us", "UsState.load"),
+                       ("/checkin", "CheckinState.load")):
+        assert want in repr(P.reload_for(path)), (path, P.reload_for(path))
+    c, _ = _states()
+    c.entries = [C.Entry(day="x", mood="okay", connection="fine", note="old")]
+    c.note, c.owner = "old", "1"
+    c.clear()
+    assert not c.entries and c.note == "" and c.owner == ""
+
+
+def test_rating_groups_are_labelled_and_the_note_is_capped():
+    src = str(C.page().render())
+    assert src.count('"group"') >= 2 and "How close do you feel?" in src
+    wipe()
+    with Session(ENGINE) as s:
+        C.save(s, 1, TODAY, 3, 3, "x" * 5000)
+        assert len(s.exec(select(CheckIn)).one().note) == C.NOTE_MAX
+
+
 if __name__ == "__main__":
     try:
         for fn in (test_one_row_per_person_per_day,
@@ -185,7 +225,10 @@ if __name__ == "__main__":
                    test_state_holds_only_the_picked_persons_rows,
                    test_save_entry_records_today_for_the_picked_person,
                    test_set_rating_refuses_out_of_range,
-                   test_route_nav_and_reload_on_pick):
+                   test_route_nav_and_reload_on_pick,
+                   test_a_stale_tab_after_a_switch_neither_shows_nor_saves_the_old_persons_entry,
+                   test_picking_anywhere_clears_or_reloads_the_checkin_state,
+                   test_rating_groups_are_labelled_and_the_note_is_capped):
             fn()
             print(f"  ok  {fn.__name__}")
         print("check-in checks passed")
