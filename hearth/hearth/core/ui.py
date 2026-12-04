@@ -99,7 +99,7 @@ def country_hue(code: str) -> str:
 ROOM_TABS = [
     ("Tonight", "/", "sparkles", [("Tonight", "/")]),
     ("Us", "/us", "heart", [("Vote", "/us"), ("Dates", "/dates"),
-                            ("Conversation", "/convo")]),
+                            ("Conversation", "/convo"), ("Check-in", "/checkin")]),
     ("Home", "/home", "house", [("Overview", "/home"), ("Household", "/household"),
                                 ("Recipes", "/recipes"), ("Meal plan", "/meal-plan"),
                                 ("Admin", "/admin")]),
@@ -340,7 +340,7 @@ ROOMS = {
     "/library": "media", "/books": "media", "/music": "media",
     "/me": "media", "/fitness": "media",
     "/dates": "field",
-    "/convo": "private",
+    "/convo": "private", "/checkin": "private",
     "/recipes": "household", "/recipes/[slug]": "household",
     "/meal-plan": "household", "/household": "household",
     "/home": "household", "/admin": "household",

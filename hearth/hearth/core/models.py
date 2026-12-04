@@ -10,7 +10,7 @@ so nothing here depends on undocumented relationship behaviour.
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import Index
+from sqlalchemy import Index, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -544,3 +544,15 @@ class Spend(SQLModel, table=True):
     user_id: int = Field(foreign_key="user.id", index=True)   # who paid, 1 or 2
     note: str = ""
     settle: bool = False
+
+
+class CheckIn(SQLModel, table=True):
+    """One person's check-in for one day on /checkin, seen only by its author;
+    the partner sees only that one exists today. Saving again replaces it."""
+    __table_args__ = (UniqueConstraint("user_id", "day"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    day: date = Field(default_factory=date.today, index=True)
+    mood: int = 3                   # 1-5
+    connection: int = 3             # 1-5: how close you feel
+    note: str = ""

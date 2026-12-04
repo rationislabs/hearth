@@ -40,7 +40,7 @@ class ProfileState(rx.State):
         if slot not in H.SLOTS:
             return
         self.me = slot
-        # Most pages read `me` in the browser and redraw on their own. Us and Me
+        # Most pages read `me` in the browser and redraw on their own. Us, Me and Check-in
         # compute theirs for one person on the server, so they reload.
         path = self.router.page.path
         if path == "/us":
@@ -49,6 +49,9 @@ class ProfileState(rx.State):
         if path == "/me":
             from ..pages.rooms import RoomState
             return RoomState.load_me
+        if path == "/checkin":                          # private: never keep the other's rows
+            from ..pages.checkin import CheckinState
+            return CheckinState.load
 
 
 def toggle() -> rx.Component:

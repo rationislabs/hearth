@@ -14,8 +14,8 @@ from sqlmodel import Session, func, select
 
 from ..core import household as H
 from ..core import verdicts as V
-from ..core.models import (Bill, Book, BudgetCategory, Chore, MealPlan, Plant, Shop, StretchLog, Title,
-                           WatchState, WorkoutSet)
+from ..core.models import (Bill, Book, BudgetCategory, CheckIn, Chore, MealPlan, Plant, Shop,
+                           StretchLog, Title, WatchState, WorkoutSet)
 from ..core.profile import ProfileState
 from ..core.state import ENGINE
 from ..core.ui import page_shell
@@ -116,6 +116,14 @@ def me_lines(s: Session, today: dt.date, person: str = "") -> list[dict]:
     out.append({"title": "Fitness today", "href": "/fitness", "hot": False,
                 "line": " · ".join(today_for(p)
                                    for p in ([person] if person in V.PEOPLE else V.PEOPLE))})
+    if person in V.PEOPLE:          # private: only ever the picked person's own
+        done = s.exec(select(func.count()).select_from(CheckIn).where(
+            CheckIn.user_id == int(person), CheckIn.day == today)).one()
+        out.append({"title": "Check-in", "href": "/checkin", "hot": not done,
+                    "line": "done today" if done else "not yet today"})
+    else:
+        out.append({"title": "Check-in", "href": "/checkin", "hot": False,
+                    "line": "pick who you are to see yours"})
     out.append({"title": "Music", "href": "/music", "hot": False,
                 "line": "build a playlist from a vibe"})
     return out

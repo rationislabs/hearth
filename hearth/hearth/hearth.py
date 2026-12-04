@@ -17,6 +17,7 @@ from .pages import recipes as R
 from .pages import household as HH
 from .pages import chores as CH
 from .pages import budget as BU
+from .pages import checkin as CK
 from .core import verdicts as V
 from .core import backup as BKP
 from .core import origin
@@ -535,6 +536,7 @@ themed_page(BK.page, route="/books", title="Books",
 themed_page(H.page, route="/", title="Tonight",
             on_load=[H.HomeState.load, H.GL.GalleryState.load])
 themed_page(US.page, route="/us", title="Us", on_load=US.UsState.load)
+themed_page(CK.page, route="/checkin", title="Check-in", on_load=CK.CheckinState.load)
 # Together became the bottom half of Us.
 app.add_page(rx.fragment, route="/together", title="Us", on_load=rx.redirect("/us"))
 themed_page(RM.home_page, route="/home", title="Home", on_load=RM.RoomState.load_home)
