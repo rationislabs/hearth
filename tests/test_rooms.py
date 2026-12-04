@@ -95,7 +95,7 @@ def test_home_and_me_lines_compute_and_link():
     with Session(ENGINE) as s:
         home = RO.home_lines(s, dt.date.today())
         me = RO.me_lines(s, dt.date.today())
-    assert {"Bills", "Plants", "Chores", "Dinners", "Shopping"} <= {r["title"] for r in home}
+    assert {"Bills", "Budget", "Plants", "Chores", "Dinners", "Shopping"} <= {r["title"] for r in home}
     assert {"Carry on with", "Reading", "Fitness today"} <= {r["title"] for r in me}
     for r in home + me:
         assert r["href"].startswith("/") and r["line"], r
@@ -121,6 +121,34 @@ def test_home_chores_line_names_what_is_due():
         assert not line["hot"] and line["line"] in ("nothing due", "none saved yet")
 
 
+def test_home_budget_line_says_what_is_over():
+    from hearth.core.models import BudgetCategory, Spend
+    today = dt.date.today()
+    with Session(ENGINE) as s:
+        line = next(r for r in RO.home_lines(s, today) if r["title"] == "Budget")
+        assert not line["hot"] and line["line"] == "no categories yet"
+        cats = [BudgetCategory(name="zz Food", monthly_cents=1000),
+                BudgetCategory(name="zz Fun", monthly_cents=5000)]
+        s.add_all(cats)
+        s.commit()
+        made = [Spend(day=today, cents=1500, category_id=cats[0].id, user_id=1),
+                Spend(day=today, cents=200, category_id=cats[1].id, user_id=2)]
+        s.add_all(made)
+        s.commit()
+        try:
+            line = next(r for r in RO.home_lines(s, today) if r["title"] == "Budget")
+            assert line["hot"] and line["href"] == "/admin#budget"
+            assert line["line"] == "over: zz Food · €17 of €60 spent", line["line"]
+            s.delete(made[0])
+            s.commit()
+            line = next(r for r in RO.home_lines(s, today) if r["title"] == "Budget")
+            assert not line["hot"] and line["line"] == "€2 of €60 spent this month"
+        finally:
+            for row in [*made[1:], *cats]:
+                s.delete(row)
+            s.commit()
+
+
 def test_each_room_renders_what_it_is_for():
     us = str(US.page().render())
     assert "deck-votes" in us and "data-vote" in us and "You both want" in us
@@ -134,6 +162,7 @@ if __name__ == "__main__":
                test_the_deck_deals_for_the_picked_person_and_finds_matches,
                test_home_and_me_lines_compute_and_link,
                test_home_chores_line_names_what_is_due,
+               test_home_budget_line_says_what_is_over,
                test_each_room_renders_what_it_is_for):
         fn()
         print(f"  ok  {fn.__name__}")

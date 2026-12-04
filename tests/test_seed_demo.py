@@ -44,6 +44,15 @@ def test_fills_an_empty_ledger():
             assert c.last_done == (max(days) if days else None), c.name
         assert len(C.due_names(s, today)) >= 2, "the screenshot needs due rows"
         assert any(c.every_days is None for c in chores)
+        from hearth.core.models import Bill, BudgetCategory, Spend
+        from hearth.pages import budget as B
+        assert len(s.exec(select(Bill)).all()) == len(seed.BILLS)
+        cats = s.exec(select(BudgetCategory)).all()
+        assert len(cats) == len(seed.BUDGET)
+        spent = B.spent_by_category(s, *B.month_bounds(today))
+        assert any(spent.get(c.id, 0) > c.monthly_cents for c in cats), "a row over its limit"
+        assert {sp.user_id for sp in s.exec(select(Spend)).all()} == {1, 2}
+        assert B.balance(s) != 0, "the screenshot needs a Settle up"
 
 
 def test_never_twice_and_never_into_a_real_ledger():
