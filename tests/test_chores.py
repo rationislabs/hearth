@@ -265,6 +265,15 @@ def test_done_on_a_chore_deleted_elsewhere_says_so():
     assert ch.notice == "that chore was deleted"
 
 
+def test_editing_a_chore_deleted_elsewhere_drops_its_row():
+    cid = make(name="zz Gone3", every_days=7)
+    ch, _ = _states()
+    with Session(ENGINE) as s:
+        C.delete_chore(s, cid)
+    ch.edit(cid, "name", "zz Renamed")
+    assert ch.notice == "that chore was deleted" and all(r.id != cid for r in ch.rows)
+
+
 def test_household_shows_chores_first_and_loads_them():
     import test_pages
     from hearth.pages import household as HH
@@ -293,7 +302,8 @@ if __name__ == "__main__":
                    test_double_undo_or_a_stale_tab_removes_only_the_tick_it_showed,
                    test_undo_is_offered_only_for_a_tick_made_today,
                    test_a_second_refused_edit_still_says_so,
-                   test_done_on_a_chore_deleted_elsewhere_says_so):
+                   test_done_on_a_chore_deleted_elsewhere_says_so,
+                   test_editing_a_chore_deleted_elsewhere_drops_its_row):
             fn()
             print(f"  ok  {fn.__name__}")
         print("chore checks passed")

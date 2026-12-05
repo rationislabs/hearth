@@ -238,6 +238,8 @@ class ChoreState(rx.State):
         with Session(ENGINE) as s:
             c = s.get(Chore, chore_id)
             if c is None:
+                self.load()
+                self.notice = "that chore was deleted"
                 return
             if field == "name":
                 if not value.strip():

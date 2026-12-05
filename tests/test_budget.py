@@ -274,9 +274,31 @@ def test_a_spend_from_a_stale_tab_never_lands_in_a_deleted_category():
     assert "other" in b.notice
 
 
+def test_actions_on_rows_gone_elsewhere_say_so():
+    wipe()
+    g = cat("Fun", 1000)
+    b, _ = _states()
+    b.remove_spend(99999)
+    assert b.notice == "already removed"
+    with Session(ENGINE) as s:
+        B.delete_category(s, g)
+    b.set_limit(g, "50")
+    assert b.notice == "that category was deleted" and not b.rows
+
+
+def test_opening_admin_starts_on_this_month():
+    import test_pages
+    wipe()
+    b, _ = _states()
+    b.step(-2)
+    b.open()
+    assert b.offset == 0 and b.month_label == TODAY.strftime("%B %Y")
+    assert "BudgetState.open" in test_pages.registration("/admin")
+
+
 def test_admin_shows_budget_and_loads_it():
     import test_pages
-    assert "BudgetState.load" in test_pages.registration("/admin")
+    assert "BudgetState.open" in test_pages.registration("/admin")
 
 
 if __name__ == "__main__":
@@ -300,6 +322,8 @@ if __name__ == "__main__":
                    test_the_limit_box_holds_the_exact_limit,
                    test_earlier_months_are_read_only_apart_from_remove,
                    test_a_spend_from_a_stale_tab_never_lands_in_a_deleted_category,
+                   test_actions_on_rows_gone_elsewhere_say_so,
+                   test_opening_admin_starts_on_this_month,
                    test_admin_shows_budget_and_loads_it):
             fn()
             print(f"  ok  {fn.__name__}")

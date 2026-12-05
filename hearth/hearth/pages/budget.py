@@ -216,6 +216,12 @@ class BudgetState(rx.State):
         self._owed = owed
 
     @rx.event
+    def open(self):
+        """/admin's on_load: always start on this month."""
+        self.offset = 0
+        self.load()
+
+    @rx.event
     def step(self, by: int):
         self.offset = min(self.offset + by, 0)
         self.load()
@@ -279,7 +285,7 @@ class BudgetState(rx.State):
                 s.delete(sp)
                 s.commit()
         self.load()
-        self.notice = "removed"
+        self.notice = "removed" if sp is not None else "already removed"
 
     @rx.event
     def settle_up(self):
@@ -322,6 +328,8 @@ class BudgetState(rx.State):
         with Session(ENGINE) as s:
             c = s.get(BudgetCategory, category_id)
             if c is None:
+                self.load()
+                self.notice = "that category was deleted"
                 return
             c.monthly_cents = cents
             s.add(c)

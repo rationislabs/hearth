@@ -542,7 +542,7 @@ app.add_page(rx.fragment, route="/together", title="Us", on_load=rx.redirect("/u
 themed_page(RM.home_page, route="/home", title="Home", on_load=RM.RoomState.load_home)
 themed_page(RM.me_page, route="/me", title="Me", on_load=RM.RoomState.load_me)
 themed_page(AD.page, route="/admin", title="Admin",
-            on_load=[BU.BudgetState.load, AD.AdminState.load])
+            on_load=[BU.BudgetState.open, AD.AdminState.load])
 themed_page(FT.page, route="/fitness", title="Fitness", on_load=FT.FitnessState.load)
 themed_page(SU.setup_page, route="/setup", title="Setup", on_load=SU.SetupState.load)
 themed_page(SU.settings_page, route="/settings", title="Settings",
