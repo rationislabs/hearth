@@ -313,6 +313,10 @@ class BudgetState(rx.State):
             self.notice = f"'{self.new_cat_limit.strip()}': a limit is euros a month, 0 or more"
             return
         with Session(ENGINE) as s:
+            if any(c.name.casefold() == name.casefold()
+                   for c in s.exec(select(BudgetCategory)).all()):
+                self.notice = f"there is already a category called {name}"
+                return
             s.add(BudgetCategory(name=name, monthly_cents=cents))
             s.commit()
         self.new_cat_name = self.new_cat_limit = ""

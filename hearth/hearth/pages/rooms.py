@@ -50,7 +50,9 @@ def home_lines(s: Session, today: dt.date) -> list[dict]:
               f"{euros(sum(c.monthly_cents for c in cats)).removesuffix('.00')} spent")
     out.append({"title": "Budget", "href": "/admin#budget", "hot": bool(over),
                 "line": f"over: {', '.join(over)} · {so_far}" if over
-                        else f"{so_far} this month" if cats else "no categories yet"})
+                        else f"{so_far} this month" if cats
+                        else f"{euros(sum(spent.values())).removesuffix('.00')} spent this month · "
+                             "no categories yet" if spent else "no categories yet"})
 
     thirsty = []
     for p in s.exec(select(Plant).where(Plant.wishlist == False,           # noqa: E712

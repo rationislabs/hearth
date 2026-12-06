@@ -198,6 +198,15 @@ def test_category_limit_is_checked():
     assert [r.name for r in b.rows] == ["Fun"]
 
 
+def test_a_category_name_is_used_once():
+    wipe()
+    cat("Fun", 5000)
+    b, _ = _states()
+    b.new_cat_name, b.new_cat_limit = " fun ", "10"
+    b.add_category()
+    assert "already" in b.notice and [r.name for r in b.rows] == ["Fun"]
+
+
 def test_settle_up_from_a_stale_tab_rechecks_instead_of_paying_a_new_amount():
     wipe()
     b, me = _states()
@@ -316,6 +325,7 @@ if __name__ == "__main__":
                    test_add_spend_shows_in_the_month_and_the_balance,
                    test_earlier_month_shows_its_own_spends,
                    test_category_limit_is_checked,
+                   test_a_category_name_is_used_once,
                    test_settle_up_from_a_stale_tab_rechecks_instead_of_paying_a_new_amount,
                    test_a_settle_up_is_listed_and_removing_it_restores_the_balance,
                    test_changing_a_bill_reloads_the_budget_too,

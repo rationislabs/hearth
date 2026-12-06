@@ -127,6 +127,13 @@ def test_home_budget_line_says_what_is_over():
     with Session(ENGINE) as s:
         line = next(r for r in RO.home_lines(s, today) if r["title"] == "Budget")
         assert not line["hot"] and line["line"] == "no categories yet"
+        other = Spend(day=today, cents=300, category_id=None, user_id=1)
+        s.add(other)
+        s.commit()
+        line = next(r for r in RO.home_lines(s, today) if r["title"] == "Budget")
+        s.delete(other)
+        s.commit()
+        assert line["line"] == "€3 spent this month · no categories yet", line["line"]
         cats = [BudgetCategory(name="zz Food", monthly_cents=1000),
                 BudgetCategory(name="zz Fun", monthly_cents=5000)]
         s.add_all(cats)
