@@ -46,7 +46,7 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 | `/convo` | Conversation questions, one at a time, filtered by audience and depth |
 | `/checkin` | A daily check-in: how you feel and how close you feel, a private note, your last eight weeks, and a question of the week to talk about. Entries are yours alone; the other person sees only that you checked in today. There is no login, so this rests on the header picker: privacy by agreement, not by password |
 | `/household` | Chores (either of you ticks one off; who did how many in the last 30 days), plants and watering, shops worth remembering, games, and two to play on one screen: Pong and Connect with Words |
-| `/admin` | Budget (categories with a monthly limit, who paid for what, split 50/50, Settle up) and bills: amount, how often, the month it falls due, and whether this one is paid |
+| `/admin` | Budget (categories with an optional monthly limit, who paid for what, split 50/50, Settle up) and bills: amount, how often, the month it falls due, and whether this one is paid |
 | `/fitness` | Log sets with last time and your best shown as you type, and guided stretch routines with a timer and a streak |
 
 The bar has four rooms: Tonight, Us (the vote deck, dates, conversation, check-in), Home (overview,

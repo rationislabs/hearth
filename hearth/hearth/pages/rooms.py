@@ -45,7 +45,7 @@ def home_lines(s: Session, today: dt.date) -> list[dict]:
 
     cats = s.exec(select(BudgetCategory)).all()
     spent = spent_by_category(s, *month_bounds(today))
-    over = [c.name for c in cats if spent.get(c.id, 0) > c.monthly_cents]
+    over = [c.name for c in cats if 0 < c.monthly_cents < spent.get(c.id, 0)]
     so_far = (f"{euros(sum(spent.values())).removesuffix('.00')} of "
               f"{euros(sum(c.monthly_cents for c in cats)).removesuffix('.00')} spent")
     out.append({"title": "Budget", "href": "/admin#budget", "hot": bool(over),

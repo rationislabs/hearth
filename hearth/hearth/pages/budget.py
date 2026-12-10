@@ -118,7 +118,7 @@ class BudgetRow:
     id: int                 # 0 for the "other" row
     name: str
     spent: str
-    limit: str              # "of €400", "" for other
+    limit: str              # "of €400", "no limit" for a 0 limit, "" for other
     limit_raw: str          # the limit in euros for the edit box
     left: str               # "€90 left", "€32 over"
     over: bool
@@ -177,14 +177,17 @@ class BudgetState(rx.State):
         known = {c.id for c in cats}
         rows = []
         for c in cats:
-            n = spent.get(c.id, 0)
+            n, cap = spent.get(c.id, 0), c.monthly_cents
+            if not cap:                     # 0, or a limit box left empty: no limit
+                rows.append(BudgetRow(id=c.id, name=c.name, spent=_short(n), limit="no limit",
+                                      limit_raw="", left="", over=False))
+                continue
             rows.append(BudgetRow(id=c.id, name=c.name, spent=_short(n),
-                                  limit=f"of {_short(c.monthly_cents)}",
-                                  limit_raw=f"{c.monthly_cents / 100:.2f}".removesuffix(".00"),
-                                  left=(f"{_short(n - c.monthly_cents)} over"
-                                        if n > c.monthly_cents
-                                        else f"{_short(c.monthly_cents - n)} left"),
-                                  over=n > c.monthly_cents))
+                                  limit=f"of {_short(cap)}",
+                                  limit_raw=f"{cap / 100:.2f}".removesuffix(".00"),
+                                  left=(f"{_short(n - cap)} over" if n > cap
+                                        else f"{_short(cap - n)} left"),
+                                  over=n > cap))
         other = sum(v for k, v in spent.items() if k not in known)
         if other:
             rows.append(BudgetRow(id=0, name="Other", spent=_short(other), limit="",
@@ -310,7 +313,8 @@ class BudgetState(rx.State):
             self.notice = "a category needs a name"
             return
         if cents is None or cents < 0:
-            self.notice = f"'{self.new_cat_limit.strip()}': a limit is euros a month, 0 or more"
+            self.notice = (f"'{self.new_cat_limit.strip()}': a limit is euros a month, "
+                           "or empty for no limit")
             return
         with Session(ENGINE) as s:
             if any(c.name.casefold() == name.casefold()
@@ -327,7 +331,7 @@ class BudgetState(rx.State):
     def set_limit(self, category_id: int, value: str):
         cents = parse_cents(value or "0")
         if cents is None or cents < 0:
-            self.notice = f"'{value.strip()}': a limit is euros a month, 0 or more"
+            self.notice = f"'{value.strip()}': a limit is euros a month, or empty for no limit"
             return
         with Session(ENGINE) as s:
             c = s.get(BudgetCategory, category_id)
@@ -457,7 +461,7 @@ def section() -> rx.Component:
                     rx.input(placeholder="New category", value=BudgetState.new_cat_name,
                              aria_label="New category",
                              on_change=BudgetState.set_new_cat_name, width="10rem"),
-                    rx.input(placeholder="€ a month", value=BudgetState.new_cat_limit,
+                    rx.input(placeholder="€ a month, optional", value=BudgetState.new_cat_limit,
                              aria_label="Monthly limit in euros",
                              on_change=BudgetState.set_new_cat_limit, width="7rem"),
                     rx.button("Add category", on_click=BudgetState.add_category, size="2"),

@@ -310,6 +310,21 @@ def test_admin_shows_budget_and_loads_it():
     assert "BudgetState.open" in test_pages.registration("/admin")
 
 
+def test_a_zero_limit_means_no_limit():
+    wipe()
+    g = cat("Gifts", 0)
+    with Session(ENGINE) as s:
+        B.add_spend(s, 2500, g, 1, "", TODAY)
+    b, _ = _states()
+    row = b.rows[0]
+    assert (row.limit, row.left, row.limit_raw, row.over) == ("no limit", "", "", False), row
+    b.new_cat_name, b.new_cat_limit = "Trips", ""
+    b.add_category()
+    with Session(ENGINE) as s:
+        assert s.exec(select(BudgetCategory).where(BudgetCategory.name == "Trips")
+                      ).one().monthly_cents == 0
+
+
 if __name__ == "__main__":
     try:
         for fn in (test_tables_exist_after_migrating,
@@ -334,7 +349,8 @@ if __name__ == "__main__":
                    test_a_spend_from_a_stale_tab_never_lands_in_a_deleted_category,
                    test_actions_on_rows_gone_elsewhere_say_so,
                    test_opening_admin_starts_on_this_month,
-                   test_admin_shows_budget_and_loads_it):
+                   test_admin_shows_budget_and_loads_it,
+                   test_a_zero_limit_means_no_limit):
             fn()
             print(f"  ok  {fn.__name__}")
         print("budget checks passed")

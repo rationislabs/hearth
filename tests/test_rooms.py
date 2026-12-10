@@ -150,6 +150,11 @@ def test_home_budget_line_says_what_is_over():
             s.commit()
             line = next(r for r in RO.home_lines(s, today) if r["title"] == "Budget")
             assert not line["hot"] and line["line"] == "€2 of €60 spent this month"
+            cats[1].monthly_cents = 0                 # no limit: never "over"
+            s.add(cats[1])
+            s.commit()
+            line = next(r for r in RO.home_lines(s, today) if r["title"] == "Budget")
+            assert not line["hot"], line["line"]
         finally:
             for row in [*made[1:], *cats]:
                 s.delete(row)
