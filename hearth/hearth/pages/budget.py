@@ -102,6 +102,14 @@ def delete_category(s: Session, category_id: int) -> None:
     s.commit()
 
 
+def live_category(s: Session, category_id: int, shown_name: str | None
+                  ) -> BudgetCategory | None:
+    """The category a tab shows as `shown_name` under this id, or None when it
+    was deleted elsewhere, also when a new category has since reused the id."""
+    c = s.get(BudgetCategory, category_id)
+    return c if c is not None and c.name == shown_name else None
+
+
 def _who(names: dict[str, str], uid: int) -> str:
     return names.get(str(uid)) or f"person {uid}"
 
@@ -163,6 +171,10 @@ class BudgetState(rx.State):
     new_note: str = ""
     new_cat_name: str = ""
     new_cat_limit: str = ""
+    confirm_id: int = 0                   # the category whose Delete was pressed once
+
+    def _shown(self, category_id: int) -> str | None:
+        return {c.id: c.name for c in self.categories}.get(str(category_id))
 
     @rx.event
     def load(self):
@@ -252,6 +264,7 @@ class BudgetState(rx.State):
     @rx.event
     def toggle_edit(self):
         self.edit_mode = not self.edit_mode
+        self.confirm_id = 0
 
     @rx.event
     async def add_spend(self):
@@ -270,8 +283,8 @@ class BudgetState(rx.State):
         cid = int(self.new_category) if self.new_category in {c.id for c in self.categories} \
             else None
         with Session(ENGINE) as s:
-            # deleted in another tab: its id could be reused by the next new category
-            gone = cid is not None and s.get(BudgetCategory, cid) is None
+            # deleted in another tab, maybe with its id reused by a new category
+            gone = cid is not None and live_category(s, cid, self._shown(cid)) is None
             add_spend(s, cents, None if gone else cid, int(profile.me), self.new_note,
                       dt.date.today())
         self.new_amount = self.new_note = ""
@@ -334,7 +347,7 @@ class BudgetState(rx.State):
             self.notice = f"'{value.strip()}': a limit is euros a month, or empty for no limit"
             return
         with Session(ENGINE) as s:
-            c = s.get(BudgetCategory, category_id)
+            c = live_category(s, category_id, self._shown(category_id))
             if c is None:
                 self.load()
                 self.notice = "that category was deleted"
@@ -347,10 +360,20 @@ class BudgetState(rx.State):
 
     @rx.event
     def delete_category(self, category_id: int):
+        """Two presses: the first turns the button into Confirm."""
+        name = self._shown(category_id)
+        if self.confirm_id != category_id:
+            self.confirm_id = category_id
+            self.notice = f"press Confirm to delete {name}; its spends will count as other"
+            return
+        self.confirm_id = 0
         with Session(ENGINE) as s:
-            delete_category(s, category_id)
+            gone = live_category(s, category_id, name) is None
+            if not gone:
+                delete_category(s, category_id)
         self.load()
-        self.notice = "deleted; its spends now count as other"
+        self.notice = "that category was deleted" if gone else \
+            f"deleted {name}; its spends now count as other"
 
 
 # ---- section --------------------------------------------------------------
@@ -372,7 +395,9 @@ def _row(r: rx.Var) -> rx.Component:
                            "whiteSpace": "nowrap"})),
         rx.table.cell(
             rx.cond(BudgetState.edit_mode & (r.id != 0),
-                    rx.button("Delete", size="1", variant="ghost", color_scheme="red",
+                    rx.button(rx.cond(BudgetState.confirm_id == r.id, "Confirm", "Delete"),
+                              size="1", color_scheme="red",
+                              variant=rx.cond(BudgetState.confirm_id == r.id, "solid", "ghost"),
                               on_click=BudgetState.delete_category(r.id)),
                     rx.fragment())),
     )

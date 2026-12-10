@@ -325,6 +325,55 @@ def test_a_zero_limit_means_no_limit():
                       ).one().monthly_cents == 0
 
 
+def test_a_stale_tab_never_touches_a_category_that_reused_the_id():
+    wipe()
+    g = cat("Home", 1000)
+    b, me = _states()                            # this tab still shows Home under g
+    me.me = "1"
+    with Session(ENGINE) as s:
+        B.delete_category(s, g)                  # another tab deletes Home ...
+        s.add(BudgetCategory(id=g, name="Fun", monthly_cents=5000))   # ... and adds Fun
+        s.commit()
+    b.new_amount, b.new_category = "42", str(g)
+    asyncio.run(b.add_spend())
+    assert "other" in b.notice
+    b.load()                                     # now shows Fun; go stale again
+    b.categories = [B.CatOption(id=str(g), name="Home")]
+    b.set_limit(g, "1")
+    assert b.notice == "that category was deleted"
+    b.categories = [B.CatOption(id=str(g), name="Home")]
+    b.confirm_id = g
+    b.delete_category(g)
+    assert b.notice == "that category was deleted"
+    with Session(ENGINE) as s:
+        fun = s.get(BudgetCategory, g)
+        assert fun is not None and fun.name == "Fun" and fun.monthly_cents == 5000
+        assert s.exec(select(Spend)).one().category_id is None
+
+
+def test_deleting_a_category_asks_once_more():
+    wipe()
+    g = cat("Fun", 1000)
+    b, _ = _states()
+    b.toggle_edit()
+    b.delete_category(g)
+    with Session(ENGINE) as s:
+        assert s.get(BudgetCategory, g) is not None
+    assert b.confirm_id == g and "Confirm" in b.notice and "Fun" in b.notice
+    b.delete_category(g)
+    with Session(ENGINE) as s:
+        assert s.get(BudgetCategory, g) is None
+    assert b.confirm_id == 0 and "deleted" in b.notice
+    g2 = cat("Food", 1000)
+    b.load()
+    b.delete_category(g2)
+    b.toggle_edit()                              # leaving edit mode forgets the first press
+    b.toggle_edit()
+    b.delete_category(g2)
+    with Session(ENGINE) as s:
+        assert s.get(BudgetCategory, g2) is not None
+
+
 if __name__ == "__main__":
     try:
         for fn in (test_tables_exist_after_migrating,
@@ -350,7 +399,9 @@ if __name__ == "__main__":
                    test_actions_on_rows_gone_elsewhere_say_so,
                    test_opening_admin_starts_on_this_month,
                    test_admin_shows_budget_and_loads_it,
-                   test_a_zero_limit_means_no_limit):
+                   test_a_zero_limit_means_no_limit,
+                   test_a_stale_tab_never_touches_a_category_that_reused_the_id,
+                   test_deleting_a_category_asks_once_more):
             fn()
             print(f"  ok  {fn.__name__}")
         print("budget checks passed")
