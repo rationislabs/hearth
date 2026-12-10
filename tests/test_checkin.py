@@ -214,6 +214,22 @@ def test_rating_groups_are_labelled_and_the_note_is_capped():
         assert len(s.exec(select(CheckIn)).one().note) == C.NOTE_MAX
 
 
+def test_two_saves_at_once_end_as_one_entry_not_an_error():
+    """Another tab inserts today's row between our read and our insert."""
+    from sqlalchemy import event
+    wipe()
+    with Session(ENGINE) as s:
+        def race(*_):
+            with Session(ENGINE) as other:
+                other.add(CheckIn(user_id=1, day=TODAY, mood=1, connection=1, note="other tab"))
+                other.commit()
+        event.listen(s, "before_flush", race, once=True)
+        C.save(s, 1, TODAY, 4, 5, "mine")
+    with Session(ENGINE) as s:
+        row = s.exec(select(CheckIn).where(CheckIn.user_id == 1)).one()
+        assert (row.mood, row.connection, row.note) == (4, 5, "mine")
+
+
 if __name__ == "__main__":
     try:
         for fn in (test_one_row_per_person_per_day,
@@ -228,7 +244,8 @@ if __name__ == "__main__":
                    test_route_nav_and_reload_on_pick,
                    test_a_stale_tab_after_a_switch_neither_shows_nor_saves_the_old_persons_entry,
                    test_picking_anywhere_clears_or_reloads_the_checkin_state,
-                   test_rating_groups_are_labelled_and_the_note_is_capped):
+                   test_rating_groups_are_labelled_and_the_note_is_capped,
+                   test_two_saves_at_once_end_as_one_entry_not_an_error):
             fn()
             print(f"  ok  {fn.__name__}")
         print("check-in checks passed")

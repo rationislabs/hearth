@@ -15,6 +15,7 @@ import dataclasses
 import datetime as dt
 
 import reflex as rx
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from ..core import household as H
@@ -47,11 +48,21 @@ def save(s: Session, user_id: int, day: dt.date, mood: int, connection: int, not
     """The day's entry for this person, replacing an earlier one that day."""
     if not (1 <= mood <= 5 and 1 <= connection <= 5):
         raise ValueError("both ratings go from 1 to 5")
-    row = s.exec(select(CheckIn).where(CheckIn.user_id == user_id, CheckIn.day == day)).first()
-    row = row or CheckIn(user_id=user_id, day=day)
-    row.mood, row.connection, row.note = mood, connection, note.strip()[:NOTE_MAX]
-    s.add(row)
-    s.commit()
+    # Twice at most: another tab can insert today's row between our read and our
+    # insert, and the unique (user_id, day) rejects ours. The second pass sees it.
+    for attempt in (1, 2):
+        row = s.exec(select(CheckIn).where(CheckIn.user_id == user_id,
+                                           CheckIn.day == day)).first()
+        row = row or CheckIn(user_id=user_id, day=day)
+        row.mood, row.connection, row.note = mood, connection, note.strip()[:NOTE_MAX]
+        s.add(row)
+        try:
+            s.commit()
+            return
+        except IntegrityError:
+            s.rollback()
+            if attempt == 2:
+                raise
 
 
 def weekly(s: Session, user_id: int, today: dt.date, weeks: int = WEEKS
