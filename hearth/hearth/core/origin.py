@@ -33,3 +33,30 @@ def allowed_origins() -> list[str]:
 def trusted_hosts(app):
     """Answer only our own Host names: a DNS-rebinding page sends its own."""
     return TrustedHostMiddleware(app, allowed_hosts=allowed_hosts())
+
+
+def relative_redirects(app):
+    """Tailscale serve takes https and hands the app plain http, so a redirect
+    the app builds itself (/us -> /us/ on a reload) names http://host/us/, a
+    port nothing listens on. A path-only Location keeps the browser's scheme."""
+    async def wrapped(scope, receive, send):
+        if scope["type"] != "http":
+            return await app(scope, receive, send)
+        host = dict(scope["headers"]).get(b"host", b"")
+
+        async def send_path_only(msg):
+            if msg["type"] == "http.response.start" and 300 <= msg["status"] < 400:
+                msg["headers"] = [(k, _path_only(v, host)) if k == b"location" else (k, v)
+                                  for k, v in msg.get("headers", [])]
+            await send(msg)
+        return await app(scope, receive, send_path_only)
+    return wrapped
+
+
+def _path_only(location: bytes, host: bytes) -> bytes:
+    """http://ourhost/us/?a=1 -> /us/?a=1. Other hosts (OAuth) stay absolute."""
+    for scheme in (b"http://", b"https://"):
+        own = scheme + host
+        if host and location.startswith(own) and location[len(own):len(own) + 1] in (b"/", b"?", b""):
+            return location[len(own):] or b"/"
+    return location

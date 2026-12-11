@@ -65,4 +65,27 @@ client = TestClient(origin.trusted_hosts(ok))
 assert client.get("/ping", headers={"host": "evil.example"}).status_code == 400
 assert client.get("/ping", headers={"host": "hearth.example.ts.net"}).status_code == 200
 assert client.get("/ping", headers={"host": "127.0.0.1:3300"}).status_code == 200
+
+# A reload of /us over Tailscale serve (https in, plain http to the app): the
+# static mount's /us -> /us/ redirect must not send the browser to http://.
+import tempfile  # noqa: E402
+from starlette.responses import RedirectResponse  # noqa: E402
+from starlette.routing import Mount  # noqa: E402
+from starlette.staticfiles import StaticFiles  # noqa: E402
+
+site = pathlib.Path(tempfile.mkdtemp())
+(site / "us").mkdir()
+(site / "us" / "index.html").write_text("us")
+web = Starlette(routes=[
+    Route("/spotify", lambda r: RedirectResponse("https://accounts.spotify.com/authorize")),
+    Mount("/", StaticFiles(directory=site, html=True)),
+])
+client = TestClient(origin.relative_redirects(web), follow_redirects=False)
+host = {"host": "hearth.example.ts.net"}
+r = client.get("/us", headers=host)
+assert r.status_code == 307 and r.headers["location"] == "/us/", r.headers.get("location")
+assert client.get("/us/", headers=host).text == "us"
+assert client.get("/spotify", headers=host).headers["location"].startswith("https://accounts.spotify.com/")
+assert origin._path_only(b"http://hearth.example.ts.net.evil/x", b"hearth.example.ts.net") \
+    == b"http://hearth.example.ts.net.evil/x"
 print("origin checks passed")

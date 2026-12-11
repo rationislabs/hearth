@@ -495,7 +495,8 @@ app = rx.App(stylesheets=["/hearth.css"],
              # head_components, not `scripts`: rx.App has no scripts argument in
              # 0.9. defer keeps it from blocking the first paint.
              head_components=[rx.el.script(src="/keys.js", defer=True)],
-             api_transformer=lambda api: origin.trusted_hosts(gallery.capped_uploads(api)))
+             api_transformer=lambda api: origin.trusted_hosts(
+                 origin.relative_redirects(gallery.capped_uploads(api))))
 # Nightly backup inside the app process (container only; see nightly_loop).
 app.register_lifespan_task(BKP.nightly_loop)
 
