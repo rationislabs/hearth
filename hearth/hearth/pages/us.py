@@ -4,7 +4,8 @@ Votes are the one thing an off-the-shelf app cannot do for two people, and in
 a table they sit in a cell a phone scrolls sideways to reach. This deals one
 item at a time instead, from every kind that takes a vote, with three big
 buttons, a swipe and the arrow keys (assets/keys.js) all pressing the same
-buttons. Under the deck: everything you have both said yes to.
+buttons. Under the deck: everything you have both said yes to, and Lately:
+what you did together in the last 30 days, read from each kind's own log.
 
 The deck is for whoever is picked in the header (core/profile.py); switching
 person there redeals it. No schema change: `core/verdicts.py` already stores
@@ -12,13 +13,15 @@ one vote per person per row for every kind used here.
 """
 from __future__ import annotations
 
+import datetime as dt
 import zlib
 
 import reflex as rx
 from sqlmodel import Session, select
 
 from ..core import verdicts as V
-from ..core.models import Game, Place, Recipe, Title, Verdict
+from ..core.models import (AskLog, Book, ConvoQuestion, CookLog, DateEntry, Game, GamePlay,
+                           Place, Recipe, Title, Verdict)
 from ..core.profile import ProfileState
 from ..core.state import ENGINE
 from ..core.ui import chip, country_name, notice_toast, page_shell
@@ -35,6 +38,14 @@ KINDS = {"place": ("go", "var(--mustard)", "/dates"),
          "game": ("play", "#6FBF73", "/household#games"),
          "title": ("watch", "#8A7DD8", "/library")}
 VOTE_WORD = {V.UP: "Yes", V.MID: "Maybe", V.DOWN: "No"}
+# Lately: kind -> (word, hue, one, many). Watching is per person, check-ins are
+# private: neither is something you did together, so neither is here.
+LATELY_DAYS = 30
+DID = {"date": ("went to", "var(--mustard)", "date", "dates"),
+       "cook": ("cooked", "var(--vermilion)", "dinner cooked", "dinners cooked"),
+       "play": ("played", "#6FBF73", "game", "games"),
+       "ask": ("asked", "var(--teal)", "question", "questions"),
+       "read": ("finished", "var(--dim)", "book", "books")}
 
 
 def _short(text: str, n: int = 260) -> str:
@@ -74,6 +85,39 @@ def _rows(s: Session, kind: str, open_only: bool = True) -> dict[int, dict]:
     return {}
 
 
+def lately(s: Session, today: dt.date) -> list[tuple[dt.date, str, str]]:
+    """(day, kind, name), newest first, from the start of this month or 30 days
+    back, whichever is earlier. One union over the logs each page already keeps."""
+    since = min(today - dt.timedelta(days=LATELY_DAYS - 1), today.replace(day=1))
+    out = [(d, "date", name or text or "a date") for d, name, text in s.exec(
+        select(DateEntry.went_on, Place.name, DateEntry.place_text)
+        .join(Place, DateEntry.place_id == Place.id, isouter=True)
+        .where(DateEntry.went_on >= since))]
+    out += [(d, "cook", n) for d, n in s.exec(
+        select(CookLog.cooked_on, Recipe.name).join(Recipe, CookLog.recipe_id == Recipe.id)
+        .where(CookLog.cooked_on >= since))]
+    out += [(d, "play", n) for d, n in s.exec(
+        select(GamePlay.played_on, Game.name).join(Game, GamePlay.game_id == Game.id)
+        .where(GamePlay.played_on >= since))]
+    out += [(d, "ask", _short(t or "a question", 90)) for d, t in s.exec(
+        select(AskLog.asked_on, ConvoQuestion.text)
+        .join(ConvoQuestion, AskLog.question_id == ConvoQuestion.id, isouter=True)
+        .where(AskLog.asked_on >= since))]
+    out += [(b.finished_on, "read", b.name) for b in s.exec(
+        select(Book).where(Book.finished_on >= since))]
+    return sorted(out, key=lambda e: (e[0], e[1]), reverse=True)
+
+
+def month_line(events: list[tuple[dt.date, str, str]], today: dt.date) -> str:
+    """"December: 3 dates · 5 dinners cooked", kinds with none left out."""
+    n = {k: 0 for k in DID}
+    for d, k, _ in events:
+        if (d.year, d.month) == (today.year, today.month):
+            n[k] += 1
+    parts = [f"{c} {DID[k][2] if c == 1 else DID[k][3]}" for k, c in n.items() if c]
+    return f"{today:%B}: " + " · ".join(parts) if parts else ""
+
+
 def queue(candidates: list[tuple[str, int]], held: dict[tuple[str, int], dict[str, str]],
           me: str) -> list[tuple[str, int]]:
     """What `me` has not voted on, best first.
@@ -105,12 +149,23 @@ class UsState(rx.State):
     _waiting: int = 0
     _last: dict = {}
     matches: list[dict[str, str]] = []
+    did: list[dict[str, str]] = []
+    month: str = ""
     match: str = ""
     match_href: str = ""
     notice: str = ""
 
     @rx.event
     async def load(self):
+        today = dt.date.today()
+        with Session(ENGINE) as s:
+            events = lately(s, today)
+        self.month = month_line(events, today)
+        recent = [e for e in events if (today - e[0]).days < LATELY_DAYS]
+        # The day is printed once, on its first row: a list, not a table.
+        self.did = [{"day": f"{d:%a} {d.day} {d:%b}" if i == 0 or recent[i - 1][0] != d else "",
+                     "word": DID[k][0], "hue": DID[k][1], "name": name}
+                    for i, (d, k, name) in enumerate(recent)]
         await self._deal()
 
     async def _deal(self):
@@ -273,6 +328,14 @@ def _match(m: rx.Var) -> rx.Component:
     )
 
 
+def _did(e: rx.Var) -> rx.Component:
+    return rx.el.li(
+        rx.el.span(e["day"], class_name="lately-day tnum"),
+        rx.el.span(e["word"], class_name="kind-word", style={"color": e["hue"]}),
+        rx.el.span(e["name"], class_name="lately-name"),
+    )
+
+
 def page() -> rx.Component:
     return page_shell(
         "Us", "/us",
@@ -289,6 +352,17 @@ def page() -> rx.Component:
             rx.box(rx.foreach(UsState.matches, _match), class_name="match-list"),
             rx.text("No matches yet. When you both say yes to something, it lands here.",
                     class_name="prose"),
+        ),
+        rx.heading("Lately", size="5", as_="h2", class_name="block-head", id="lately"),
+        rx.cond(UsState.month != "",
+                rx.text(UsState.month, size="2", class_name="tnum",
+                        style={"color": "var(--dim)"}),
+                rx.fragment()),
+        rx.cond(
+            UsState.did,
+            rx.el.ul(rx.foreach(UsState.did, _did), class_name="lately"),
+            rx.text("Nothing in the last 30 days. Dates, dinners, games, questions and "
+                    "finished books land here as they are marked done.", class_name="prose"),
         ),
         aside=rx.text("one at a time, together", size="1", style={"color": "var(--dim)"}),
     )

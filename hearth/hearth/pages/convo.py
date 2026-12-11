@@ -17,7 +17,7 @@ import reflex as rx
 from ..core.ui import header_cells, notice_toast, pager
 from sqlmodel import Session, select
 
-from ..core.models import ConvoQuestion
+from ..core.models import AskLog, ConvoQuestion
 from ..core.state import ENGINE
 
 PAGE_SIZE = 30
@@ -267,6 +267,13 @@ class ConvoState(rx.State):
             q.asked = not q.asked
             new = q.asked
             s.add(q)
+            if new:
+                s.add(AskLog(question_id=qid))
+            else:   # un-ticking is an undo: drop the latest ask, not the history
+                last = s.exec(select(AskLog).where(AskLog.question_id == qid)
+                              .order_by(AskLog.id.desc())).first()
+                if last:
+                    s.delete(last)
             s.commit()
         self._all = [{**row, "asked": new} if row["id"] == qid else row
                      for row in self._all]

@@ -13,7 +13,7 @@ _db.migrate()
 
 from hearth.pages.games import GameState            # noqa: E402
 from hearth.pages.home import HomeState             # noqa: E402
-from hearth.core.models import Game                # noqa: E402
+from hearth.core.models import Game, GamePlay      # noqa: E402
 from hearth.core.state import ENGINE               # noqa: E402
 
 
@@ -31,6 +31,8 @@ def seed() -> list[int]:
 def unseed(ids: list[int]) -> None:
     with Session(ENGINE) as s:
         for i in ids:
+            for p in s.exec(select(GamePlay).where(GamePlay.game_id == i)).all():
+                s.delete(p)      # the plays these tests logged
             s.delete(s.get(Game, i))
         s.commit()
 

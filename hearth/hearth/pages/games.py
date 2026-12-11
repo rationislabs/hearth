@@ -15,7 +15,7 @@ import reflex as rx
 from ..core.ui import choice_row, header_cells, notice_toast
 from sqlmodel import Session, select
 
-from ..core.models import Game
+from ..core.models import Game, GamePlay
 from ..core.state import ENGINE
 from ..core import inline as IN
 from ..core import verdicts as V
@@ -209,6 +209,7 @@ class GameState(rx.State):
                 g.played_count += 1
                 g.last_played = dt.date.today()
                 s.add(g)
+                s.add(GamePlay(game_id=g.id, played_on=g.last_played))
                 s.commit()
         self.load()
 

@@ -25,8 +25,9 @@ from sqlmodel import Session, select  # noqa: E402
 
 from hearth.core import household  # noqa: E402
 from hearth.core.models import (  # noqa: E402
-    Bill, BudgetCategory, Car, CheckIn, Chore, ChoreDone, ConvoQuestion, DateEntry, Game, Idea,
-    Link, Place, Plant, Recipe, RecipeIngredient, RecipeStep, Spend, User,
+    AskLog, Bill, BudgetCategory, Car, CheckIn, Chore, ChoreDone, ConvoQuestion, CookLog,
+    DateEntry, Game, GamePlay, Idea, Link, Place, Plant, Recipe, RecipeIngredient, RecipeStep,
+    Spend, User,
 )
 from hearth.core.state import ENGINE  # noqa: E402
 
@@ -151,6 +152,16 @@ def main() -> None:
         s.add_all(Game(name=n, kind=k, players=p, remote_ok=r) for n, k, p, r in GAMES)
         s.add_all(ConvoQuestion(ordinal=i, text=q, audience=a, depth=d)
                   for i, (q, a, d) in enumerate(QUESTIONS, 1))
+        s.flush()
+        # A few things done together, for /us Lately.
+        game = s.exec(select(Game)).first()
+        question = s.exec(select(ConvoQuestion)).first()
+        recipe = s.exec(select(Recipe)).first()
+        game.played_count, game.last_played = 1, today - timedelta(days=3)
+        question.asked = True
+        s.add_all([GamePlay(game_id=game.id, played_on=today - timedelta(days=3)),
+                   AskLog(question_id=question.id, asked_on=today - timedelta(days=3)),
+                   CookLog(recipe_id=recipe.id, cooked_on=today - timedelta(days=5))])
         s.add_all(Plant(name=n, species=sp, room=room, water_days=every,
                         last_watered=today - timedelta(days=ago))
                   for n, sp, room, every, ago in PLANTS)

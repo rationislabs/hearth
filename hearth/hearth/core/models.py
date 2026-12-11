@@ -358,6 +358,25 @@ class Game(SQLModel, table=True):
     rating: Optional[int] = Field(default=None, index=True)
     """1-10, or None for no opinion. Matches recipe, shop and book, which
     are all 1-10 INTEGER — one scale across the app."""
+
+
+class GamePlay(SQLModel, table=True):
+    """One row per time you played it: the dated history /us shows under Lately.
+    played_count and last_played stay as they were, written in the same commit."""
+    # ponytail: count kept beside the log, can drift only if a write skips one; derive it from here if it ever does
+    id: Optional[int] = Field(default=None, primary_key=True)
+    game_id: int = Field(foreign_key="game.id", index=True)
+    played_on: date = Field(default_factory=date.today, index=True)
+
+
+class AskLog(SQLModel, table=True):
+    """One row per time a question was asked. No foreign key: import_convo.py
+    rebuilds the question table, and the log must survive that."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    question_id: int = Field(index=True)
+    asked_on: date = Field(default_factory=date.today, index=True)
+
+
 class Plant(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(index=True)

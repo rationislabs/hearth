@@ -21,8 +21,8 @@ from ..core.ui import notice_toast
 from . import gallery as GL
 from sqlmodel import Session, select
 
-from ..core.models import (ConvoQuestion, CookLog, DateEntry, Game, Garment, Genre,
-                     Place, Recipe, Title, TitleGenre, WatchState)
+from ..core.models import (AskLog, ConvoQuestion, CookLog, DateEntry, Game, GamePlay, Garment,
+                     Genre, Place, Recipe, Title, TitleGenre, WatchState)
 from ..core.state import ENGINE
 from ..core import household as HH
 from ..core import verdicts as V
@@ -471,6 +471,7 @@ class HomeState(rx.State):
                 if q:
                     q.asked = True
                     s.add(q)
+                    s.add(AskLog(question_id=q.id, asked_on=today))
                     self.notice = "marked asked"
             elif kind == "play" and self._game:
                 row = s.get(Game, self._game["id"])
@@ -478,6 +479,7 @@ class HomeState(rx.State):
                     row.played_count += 1
                     row.last_played = today
                     s.add(row)
+                    s.add(GamePlay(game_id=row.id, played_on=today))
                     self.notice = f"logged {row.name}"
             elif kind == "watch" and self._watch:
                 w = s.get(WatchState, self._watch["id"])
