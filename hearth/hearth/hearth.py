@@ -23,6 +23,10 @@ from .core import backup as BKP
 from .core import origin
 from .pages import gallery
 from .pages import admin as AD
+from .pages import cars as CR
+from .pages import ideas as ID
+from .pages import links as LK
+from .pages import news as NW
 from .pages import fitness as FT
 from .pages import rooms as RM
 from .pages import us as US
@@ -542,8 +546,10 @@ app.add_page(rx.fragment, route="/together", title="Us", on_load=rx.redirect("/u
 themed_page(RM.home_page, route="/home", title="Home", on_load=RM.RoomState.load_home)
 themed_page(RM.me_page, route="/me", title="Me", on_load=RM.RoomState.load_me)
 themed_page(AD.page, route="/admin", title="Admin",
-            on_load=[BU.BudgetState.open, AD.AdminState.load])
+            on_load=[BU.BudgetState.open, AD.AdminState.load, CR.CarState.load,
+                     LK.LinkState.load, ID.IdeaState.load])
 themed_page(FT.page, route="/fitness", title="Fitness", on_load=FT.FitnessState.load)
+themed_page(NW.page, route="/news", title="News", on_load=NW.NewsState.load)
 themed_page(SU.setup_page, route="/setup", title="Setup", on_load=SU.SetupState.load)
 themed_page(SU.settings_page, route="/settings", title="Settings",
             on_load=SU.SetupState.load)

@@ -3,7 +3,8 @@
 
 Two invented people (Alex and Sam, living in Vienna), a few recipes, places on the
 dates map, games, plants, chores with two months of who did what, and a budget
-with bills and two months of spending, and eight weeks of private check-ins. Only into an empty ledger in its own data folder:
+with bills and two months of spending, eight weeks of private check-ins, a car,
+some links and ideas. Only into an empty ledger in its own data folder:
 
     export HEARTH_DATA_DIR=/tmp/hearth-demo
     (cd hearth && .venv/bin/python -m alembic upgrade head)
@@ -24,8 +25,8 @@ from sqlmodel import Session, select  # noqa: E402
 
 from hearth.core import household  # noqa: E402
 from hearth.core.models import (  # noqa: E402
-    Bill, BudgetCategory, CheckIn, Chore, ChoreDone, ConvoQuestion, DateEntry, Game, Place, Plant,
-    Recipe, RecipeIngredient, RecipeStep, Spend, User,
+    Bill, BudgetCategory, Car, CheckIn, Chore, ChoreDone, ConvoQuestion, DateEntry, Game, Idea,
+    Link, Place, Plant, Recipe, RecipeIngredient, RecipeStep, Spend, User,
 )
 from hearth.core.state import ENGINE  # noqa: E402
 
@@ -189,6 +190,22 @@ def main() -> None:
                               mood=feel.choice((2, 3, 3, 4, 4, 5)),
                               connection=feel.choice((3, 4, 4, 5)),
                               note=feel.choice(CHECKIN_NOTES) if uid == 1 else ""))
+        s.add_all([
+            Car(name="Skoda Octavia", plate="W-12345A", km=84200,
+                service_due=today + timedelta(days=19), inspection_due=today + timedelta(days=140),
+                insurance_due=today + timedelta(days=75)),
+            Car(name="Renault 5 E-Tech", kind="want", cents=2_990_000,
+                url="https://example.com/r5", notes="test drive in spring"),
+            Link(name="Electricity portal", url="https://example.com/power", group="utilities"),
+            Link(name="Shared account", url="https://example.com/bank", group="bank"),
+            Link(name="Train tickets", url="https://example.com/rail", group="travel"),
+            Idea(text="Herb box on the balcony", project="balcony", added_on=today - timedelta(days=9)),
+            Idea(text="Fairy lights for the railing", project="balcony",
+                 added_on=today - timedelta(days=4)),
+            Idea(text="Weekend in Ljubljana", project="trips", status="planned",
+                 added_on=today - timedelta(days=20)),
+            Idea(text="Learn to make pierogi", added_on=today - timedelta(days=2)),
+        ])
         s.commit()
     print(f"demo ledger ready in {os.environ['HEARTH_DATA_DIR']}")
 

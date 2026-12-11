@@ -1,4 +1,4 @@
-"""Admin: the bills.
+"""Admin: the budget, the bills, cars, links and ideas.
 
 Bills are the basics on purpose: what, how much, how often, which day, and
 whether this cycle's is paid. No reminders and no history; `paid_month` is one
@@ -259,7 +259,11 @@ def _bill_row(r: rx.Var) -> rx.Component:
 
 
 def page() -> rx.Component:
-    from . import budget as BU        # budget imports euros/parse_cents from here
+    # budget and cars import euros/parse_cents from here
+    from . import budget as BU
+    from . import cars as CR
+    from . import ideas as ID
+    from . import links as LK
     return page_shell(
         "Admin", "/admin",
         rx.box(BU.section(), id="budget", width="100%"),
@@ -277,6 +281,9 @@ def page() -> rx.Component:
         data_table(["Bill", "Amount", "How often", "Month", "Next due", "Paid", "Notes", ""],
                    AdminState.bills, _bill_row,
                    empty=empty_state("No bills yet. Add one above.")),
+        *[rx.box(section(), id=anchor, width="100%", class_name="household-section")
+          for anchor, section in (("cars", CR.section), ("links", LK.section),
+                                  ("ideas", ID.section))],
         aside=rx.text(AdminState.summary, size="1", class_name="tnum",
                       style={"color": "var(--dim)"}),
     )

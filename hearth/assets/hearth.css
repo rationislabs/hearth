@@ -369,9 +369,10 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
   .radix-themes .rt-TextFieldRoot,
   .radix-themes .rt-SelectTrigger { width: 100%; min-width: 0; }
 
-  /* Page titles at Radix 7/8 wrap to three lines. */
+  /* Page titles at Radix 7/8 wrap to three lines. Size 7 is every page's
+     title: one step above a section head (.block-head, --t1), never equal. */
   .rt-Heading.rt-r-size-8 { font-size: var(--t2); line-height: 1.1; }
-  .rt-Heading.rt-r-size-7 { font-size: var(--t1); line-height: 1.15; }
+  .rt-Heading.rt-r-size-7 { font-size: var(--t2); line-height: 1.15; }
   .hero { padding: 1rem; }
   .hero-title { font-size: var(--t2); }
   .block { padding: 0.75rem 0.8rem; }
@@ -969,3 +970,24 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
   to   { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .deck-card, .deck-match { animation: none; } }
+
+/* -- Capture ("+" in the bar, core/capture.py) and car dates. -------------- */
+.capture-row {
+  display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem;
+  align-items: start; width: 100%;
+  padding: 0.5rem 0; border-top: 1px solid var(--rule-2);
+}
+.capture-url { margin-top: 0.25rem; overflow-wrap: anywhere; color: var(--dim); }
+.nav-plus { color: var(--steel); margin: 0 !important; }
+/* A car date within 30 days (pages/cars.py). */
+.due-soon input, .due-soon .rt-TextFieldInput { color: var(--mustard); }
+/* News on a phone: a headline wraps inside the screen instead of the table
+   growing past it and hiding the age column. */
+@media (max-width: 767.98px) {
+  /* Radix wraps the table in a display: table div sized to its content. */
+  .news-table .rt-ScrollAreaViewport > div { display: block !important; min-width: 0 !important; }
+  .news-table table { table-layout: fixed; width: 100% !important; min-width: 0 !important; }
+  .news-table th:first-child, .news-table td:first-child { width: 5.5rem; }
+  .news-table th:last-child, .news-table td:last-child { width: 2.75rem; }
+  .news-table .rt-Badge { white-space: normal; }
+}

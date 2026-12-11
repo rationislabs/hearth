@@ -51,7 +51,8 @@ def build_map(rows: list[dict], centre: tuple[float, float] | None) -> tuple[str
     pins = [{"a": round(r["lat"], 5), "o": round(r["lon"], 5),
              "n": r["name"], "u": r["url"],
              "t": ", ".join(r["tag_list"]) or "untagged",
-             "c": r["city"], "k": r["km"], "b": 1 if r["visited"] else 0}
+             "c": r["city"], "b": 1 if r["visited"] else 0,
+             "k": f"{r['km']:.1f} km away" if r["km"] is not None else ""}
             for r in rows if r.get("lat") is not None]
 
     doc = """<!doctype html><html><head><meta charset="utf-8">
@@ -94,7 +95,7 @@ const DONE = '#74C493', TODO = '#F09A4A';
 function popup(p) {
   const d = document.createElement('div'), b = document.createElement('b');
   b.textContent = p.n;
-  d.append(b, document.createElement('br'), p.t, document.createElement('br'), `${p.c} ${p.k}`);
+  d.append(b, document.createElement('br'), p.t, document.createElement('br'), [p.c, p.k].filter(Boolean).join(' \u00b7 '));
   if (/^https?:\\/\\//.test(p.u || '')) {  // web links only, never javascript:
     const a = document.createElement('a');
     a.href = p.u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'open in Maps';

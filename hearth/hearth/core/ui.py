@@ -105,7 +105,7 @@ ROOM_TABS = [
                                 ("Admin", "/admin")]),
     ("Me", "/me", "user", [("Overview", "/me"), ("Fitness", "/fitness"),
                            ("Library", "/library"), ("Books", "/books"),
-                           ("Music", "/music")]),
+                           ("Music", "/music"), ("News", "/news")]),
 ]
 TABS = [(room, home, icon) for room, home, icon, _ in ROOM_TABS]
 # Route -> (room landing page, strip entry it lights). A recipe lights Recipes.
@@ -121,6 +121,7 @@ def navbar(active: str) -> rx.Component:
     rooms move to a bar at the bottom, where a thumb is.
     """
     top, here = ROOM_OF.get(active, (active, active))
+    from .capture import capture_button      # capture reaches state, state imports ui
 
     def tab(label: str, href: str, icon: str) -> rx.Component:
         return rx.link(label, href=href, underline="none",
@@ -135,6 +136,7 @@ def navbar(active: str) -> rx.Component:
         rx.link(rx.text("Hearth", class_name="nav-brand"), href="/", underline="none"),
         rx.box(*[tab(*t) for t in TABS], class_name="nav-tabs"),
         rx.spacer(),
+        capture_button(),
         profile_toggle(),
         rx.link(rx.icon("settings", size=18),
                 rx.cond(ProfileState.backup_warning != "",
@@ -241,7 +243,7 @@ def page_shell(title: str, route: str, *children: rx.Component,
                 rx.heading(title, size="7"),
                 rx.spacer(),
                 aside if aside is not None else rx.fragment(),
-                width="100%", align="end",
+                width="100%", align="end", wrap="wrap",
             ),
             *children,
             spacing="4", width="100%", align="start",
@@ -338,7 +340,7 @@ def data_table(columns: list[str], rows: rx.Var, row_fn,
 ROOMS = {
     "/": "lobby", "/us": "lobby",
     "/library": "media", "/books": "media", "/music": "media",
-    "/me": "media", "/fitness": "media",
+    "/me": "media", "/fitness": "media", "/news": "media",
     "/dates": "field",
     "/convo": "private", "/checkin": "private",
     "/recipes": "household", "/recipes/[slug]": "household",

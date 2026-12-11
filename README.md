@@ -46,11 +46,14 @@ cd hearth && .venv/bin/reflex run --env prod --single-port --frontend-port 3100 
 | `/convo` | Conversation questions, one at a time, filtered by audience and depth |
 | `/checkin` | A daily check-in: how you feel and how close you feel, a private note, your last eight weeks, and a question of the week to talk about. Entries are yours alone; the other person sees only that you checked in today. There is no login, so this rests on the header picker: privacy by agreement, not by password |
 | `/household` | Chores (either of you ticks one off; who did how many in the last 30 days), plants and watering, shops worth remembering, games, and two to play on one screen: Pong and Connect with Words |
-| `/admin` | Budget (categories with an optional monthly limit, who paid for what, split 50/50, Settle up) and bills: amount, how often, the month it falls due, and whether this one is paid |
+| `/admin` | Budget (categories with a monthly limit, who paid for what, split 50/50, Settle up); bills: amount, how often, the month it falls due, and whether this one is paid; cars you own (service, inspection and insurance dates, marked when one is under 30 days away) and cars you want; links you open often; and ideas, a shared inbox with a status and a project |
 | `/fitness` | Log sets with last time and your best shown as you type, and guided stretch routines with a timer and a streak |
+| `/news` | World headlines from fourteen public RSS desks (BBC, NPR, DW, Al Jazeera and more), at most ten per desk, last 36 hours, filterable by desk. No key, no account |
 
 The bar has four rooms: Tonight, Us (the vote deck, dates, conversation, check-in), Home (overview,
-household, recipes, meal plan, admin) and Me (overview, fitness, library, books, music).
+household, recipes, meal plan, admin) and Me (overview, fitness, library, books, music, news).
+The "+" in the bar takes a paste of links or a line of text and sorts it into shops, links,
+places and ideas, with the ad tracking stripped; you check each guess before it is saved.
 Every route still works on its own, so bookmarks keep working. Most lists carry a
 per-person want-to-try vote, a 1-10 rating and notes, edited in place.
 

@@ -556,3 +556,37 @@ class CheckIn(SQLModel, table=True):
     mood: int = 3                   # 1-5
     connection: int = 3             # 1-5: how close you feel
     note: str = ""
+
+
+class Car(SQLModel, table=True):
+    """On /admin: one you own or one you want; `kind` picks which columns mean anything."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True)
+    kind: str = Field(default="own", index=True)    # own | want
+    plate: str = ""
+    km: Optional[int] = None
+    service_due: Optional[date] = None
+    inspection_due: Optional[date] = None           # the yearly roadworthiness test
+    insurance_due: Optional[date] = None
+    cents: Optional[int] = None                     # asking price, for a car you want
+    url: str = ""
+    notes: str = ""
+
+
+class Link(SQLModel, table=True):
+    """On /admin: the dashboards and tools opened often, grouped by free text."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    url: str
+    group: str = Field(default="", index=True)
+    notes: str = ""
+
+
+class Idea(SQLModel, table=True):
+    """On /admin: the shared inbox for anything not yet a plan."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    text: str
+    added_on: date = Field(default_factory=date.today, index=True)
+    status: str = Field(default="new", index=True)  # new | planned | done | dropped
+    notes: str = ""
+    project: str = Field(default="", index=True)    # free text: "garden", "trip"
