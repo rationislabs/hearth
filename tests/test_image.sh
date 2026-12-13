@@ -41,6 +41,10 @@ check "scripts find the venv the pages call" \
 # so curl cannot see it. The redirect rule is covered by test_setup_flow.py;
 # here we only prove the route was compiled into the image.
 check "/setup is a compiled route" '[ "$(curl -sL -o /dev/null -w "%{http_code}" "$URL/setup")" = 200 ]'
+# Tailscale serve takes https and passes plain http on: a reload of /us must be
+# sent to the path /us/, not to http://host/us/, a port nothing listens on.
+check "a reload of /us redirects to a path, not to http://" \
+  '[ "$(curl -s -o /dev/null -D - -H "Host: hearth.example.ts.net" "$URL/us" | tr -d "\r" | sed -n "s/^location: //Ip")" = /us/ ]'
 check "an unknown route is not served as 200" '[ "$(curl -sL -o /dev/null -w "%{http_code}" "$URL/no-such-route-xyz")" != 200 ]'
 backup_seen=no
 for _ in $(seq 1 30); do
