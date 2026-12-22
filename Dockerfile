@@ -1,16 +1,18 @@
 # syntax=docker/dockerfile:1
-# Two stages. The build stage compiles the Reflex frontend once; the runtime
-# stage carries the result and no Bun, so a container starts in seconds
-# instead of rebuilding the frontend on every start.
+# The frontend stage compiles the Reflex frontend once; the runtime stage
+# carries the result and no Bun, so a container starts in seconds instead of
+# rebuilding the frontend on every start. The compiled frontend is the same
+# for every architecture, so it builds on the build host's own platform: under
+# QEMU (arm64 on an amd64 runner) its prerender of / times out. The build
+# stage makes the venv for the target platform.
 # uv as a stage of its own: Dependabot's docker updates read FROM lines.
 FROM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv
-FROM python:3.15-slim@sha256:94d3426f1def7db4a106a232ac121bfd975393e5dfd40a619b955fae45fe7913 AS build
+FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv-host
+FROM --platform=$BUILDPLATFORM python:3.15-slim@sha256:94d3426f1def7db4a106a232ac121bfd975393e5dfd40a619b955fae45fe7913 AS frontend
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl unzip ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-COPY --from=uv /uv /bin/uv
-# The venv lives where the app looks for it: pages start scripts with
-# hearth/.venv/bin/python (core/state.py:721, pages/music.py, pages/dates.py:841).
+COPY --from=uv-host /uv /bin/uv
 ENV VIRTUAL_ENV=/app/hearth/.venv PATH=/app/hearth/.venv/bin:$PATH
 RUN uv venv $VIRTUAL_ENV
 COPY hearth/requirements.txt /app/hearth/requirements.txt
@@ -24,6 +26,18 @@ WORKDIR /app/hearth
 RUN REFLEX_FRONTEND_PORT=3000 REFLEX_BACKEND_PORT=3000 \
     reflex export --frontend-only --no-zip --env prod \
  && rm -rf .web/node_modules
+
+FROM python:3.15-slim@sha256:94d3426f1def7db4a106a232ac121bfd975393e5dfd40a619b955fae45fe7913 AS build
+COPY --from=uv /uv /bin/uv
+# The venv lives where the app looks for it: pages start scripts with
+# hearth/.venv/bin/python (core/state.py:721, pages/music.py, pages/dates.py:841).
+ENV VIRTUAL_ENV=/app/hearth/.venv PATH=/app/hearth/.venv/bin:$PATH
+RUN uv venv $VIRTUAL_ENV
+COPY hearth/requirements.txt /app/hearth/requirements.txt
+RUN uv pip install -r /app/hearth/requirements.txt
+COPY . /app
+RUN uv pip install --no-deps -e /app/hearth
+COPY --from=frontend /app/hearth/.web /app/hearth/.web
 
 FROM python:3.15-slim@sha256:94d3426f1def7db4a106a232ac121bfd975393e5dfd40a619b955fae45fe7913
 ARG HEARTH_VERSION=dev
