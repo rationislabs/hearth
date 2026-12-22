@@ -24,7 +24,10 @@ jobs:
           VIRTUAL_ENV=hearth/.venv uv pip install -r hearth/requirements.txt
           VIRTUAL_ENV=hearth/.venv uv pip install --no-deps -e hearth
       - run: tests/run.sh
-      - run: uvx pip-audit==2.10.1 -r hearth/requirements.txt
+      - run: |
+          # pillow GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): ImageMath divide crash on a crafted TIFF; no fixed release yet
+          # (13.0.0 is the latest) and nothing here uses ImageMath. Drop the ignore once pillow ships a fix.
+          uvx pip-audit==2.10.1 -r hearth/requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   image:
     runs-on: ubuntu-latest
