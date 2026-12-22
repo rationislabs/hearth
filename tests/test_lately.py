@@ -97,6 +97,32 @@ def test_month_line():
     assert US.month_line([], dec) == ""
 
 
+def test_lately_reaches_back_to_a_given_day(ids):
+    with Session(ENGINE) as s:
+        mine = [e for e in US.lately(s, TODAY, since=TODAY - dt.timedelta(days=80))
+                if "zz-lately" in e[2]]
+    assert (TODAY - dt.timedelta(days=70), "cook", "zz-lately Dal") in mine
+
+
+def test_year_grid():
+    dec = dt.date(2026, 12, 11)
+    ev = [(dec, "cook", "a")] * 11 + [(dt.date(2026, 1, 3), "date", "b"),
+                                      (dt.date(2025, 12, 31), "date", "too old")]
+    g = US.year_grid(ev, dec)
+    assert len(g) == 13 * (1 + len(US.DID)), "a header row, then one row per kind"
+    assert [c["text"] for c in g[1:13]] == ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    row = {g[i]["text"]: g[i + 1:i + 13] for i in range(13, len(g), 13)}
+    assert set(row) == {"dates", "dinners", "games", "questions", "books"}
+    assert row["dinners"][11]["text"] == "●" * US.YEAR_DOTS + "+3"
+    assert row["dinners"][11]["label"] == "11 dinners cooked in December 2026"
+    assert row["dates"][0]["text"] == "●" and row["dates"][0]["label"] == "1 date in January 2026"
+    assert row["games"][5] == {"text": "", "hue": US.DID["play"][1],
+                               "label": "no games in June 2026", "cls": "year-cell"}
+    jan = US.year_grid([], dt.date(2027, 1, 5))
+    assert [c["text"] for c in jan[1:13]][:2] == ["Feb", "Mar"], "a rolling 12 months"
+
+
 def test_us_page_prints_each_day_once():
     root = rx.State(_reflex_internal_init=True)
     us = root.get_substate(US.UsState.get_full_name().split(".")[1:])
@@ -106,16 +132,19 @@ def test_us_page_prints_each_day_once():
     assert us.month.startswith(f"{TODAY:%B}: ")
     labels = [r["day"] for r in us.did if r["day"]]
     assert len(labels) == len(set(labels)), "each day printed once"
+    dal = [c for c in us.year if c["label"].startswith("1 dinner cooked in ")]
+    assert any(f"{TODAY - dt.timedelta(days=70):%B %Y}" in c["label"] for c in dal), \
+        "the year view reaches past the 30-day list"
 
 
 if __name__ == "__main__":
     ids = _seed()
     for fn in (test_both_played_buttons_leave_a_dated_row,
                test_asking_logs_and_unticking_undoes_only_the_latest,
-               test_lately_unions_every_log):
+               test_lately_unions_every_log, test_lately_reaches_back_to_a_given_day):
         fn(ids)
         print(f"  ok  {fn.__name__}")
-    for fn in (test_a_question_rebuilt_away_still_counts, test_month_line,
+    for fn in (test_a_question_rebuilt_away_still_counts, test_month_line, test_year_grid,
                test_us_page_prints_each_day_once):
         fn()
         print(f"  ok  {fn.__name__}")

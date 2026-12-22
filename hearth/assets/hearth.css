@@ -999,6 +999,18 @@ button.rt-Button:where(.rt-variant-solid) { color: var(--ink); }
 .lately li { display: contents; }
 .lately-day { color: var(--dim); font-size: 0.85rem; }
 .lately-name { color: var(--bone); }
+/* /us#year: a header row of months, then per kind twelve cells of dots. */
+.year-grid { display: grid; grid-template-columns: 5.5rem repeat(12, minmax(1.6rem, 1fr));
+  gap: 0.35rem 0.25rem; width: 100%; max-width: 48rem; overflow-x: auto;
+  font-size: 0.8rem; align-items: start; }
+.year-month { color: var(--dim); text-align: center; }
+.year-kind { font-weight: 600; }
+.year-cell { overflow-wrap: anywhere; line-height: 1.1; letter-spacing: -0.1em;
+  text-align: center; min-height: 1rem; }
+@media (max-width: 640px) {  /* all twelve months on a phone, no sideways scroll */
+  .year-grid { grid-template-columns: 4.25rem repeat(12, minmax(0, 1fr)); gap: 0.35rem 0.1rem;
+    font-size: 0.68rem; }
+}
 @media (max-width: 640px) {
   .lately { grid-template-columns: 4.5rem 4.75rem 1fr; }
 }

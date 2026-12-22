@@ -85,10 +85,13 @@ def _rows(s: Session, kind: str, open_only: bool = True) -> dict[int, dict]:
     return {}
 
 
-def lately(s: Session, today: dt.date) -> list[tuple[dt.date, str, str]]:
-    """(day, kind, name), newest first, from the start of this month or 30 days
-    back, whichever is earlier. One union over the logs each page already keeps."""
-    since = min(today - dt.timedelta(days=LATELY_DAYS - 1), today.replace(day=1))
+def lately(s: Session, today: dt.date,
+           since: dt.date | None = None) -> list[tuple[dt.date, str, str]]:
+    """(day, kind, name), newest first, from `since`; by default the start of this
+    month or 30 days back, whichever is earlier. One union over the logs each page
+    already keeps."""
+    if since is None:
+        since = min(today - dt.timedelta(days=LATELY_DAYS - 1), today.replace(day=1))
     out = [(d, "date", name or text or "a date") for d, name, text in s.exec(
         select(DateEntry.went_on, Place.name, DateEntry.place_text)
         .join(Place, DateEntry.place_id == Place.id, isouter=True)
@@ -140,6 +143,39 @@ def queue(candidates: list[tuple[str, int]], held: dict[tuple[str, int], dict[st
     return sorted((c for c in candidates if not held.get(c, {}).get(me)), key=key)
 
 
+YEAR_DOTS = 8  # dots per month cell; more show as "+n"
+
+
+def year_start(today: dt.date) -> dt.date:
+    """The first day of the month eleven months back: a rolling year of twelve months."""
+    y, m = divmod(today.year * 12 + today.month - 1 - 11, 12)
+    return dt.date(y, m + 1, 1)
+
+
+def year_grid(events: list[tuple[dt.date, str, str]], today: dt.date) -> list[dict[str, str]]:
+    """The year view as flat cells for a 13-column grid: a header row of month names,
+    then per kind its name and twelve cells of dots, oldest month first. Flat dicts of
+    strings, so the page needs one foreach and no nested vars."""
+    start = year_start(today)
+    months = [dt.date(start.year + (start.month - 1 + i) // 12, (start.month - 1 + i) % 12 + 1, 1)
+              for i in range(12)]
+    n: dict[tuple[int, int, str], int] = {}
+    for d, k, _ in events:
+        n[d.year, d.month, k] = n.get((d.year, d.month, k), 0) + 1
+    cells = [{"text": "", "hue": "", "label": "", "cls": "year-corner"}]
+    cells += [{"text": f"{m:%b}", "hue": "", "label": f"{m:%B %Y}", "cls": "year-month"}
+              for m in months]
+    for k, (_, hue, one, many) in DID.items():
+        cells.append({"text": many.split()[0], "hue": hue, "label": many, "cls": "year-kind"})
+        for m in months:
+            c = n.get((m.year, m.month, k), 0)
+            dots = "●" * min(c, YEAR_DOTS) + (f"+{c - YEAR_DOTS}" if c > YEAR_DOTS else "")
+            label = f"{c} {one if c == 1 else many}" if c else f"no {many.split()[0]}"
+            cells.append({"text": dots, "hue": hue, "label": f"{label} in {m:%B %Y}",
+                          "cls": "year-cell"})
+    return cells
+
+
 class UsState(rx.State):
     group: str = "all"
     me: str = ""                  # copied from ProfileState on every deal
@@ -151,6 +187,7 @@ class UsState(rx.State):
     matches: list[dict[str, str]] = []
     did: list[dict[str, str]] = []
     month: str = ""
+    year: list[dict[str, str]] = []
     match: str = ""
     match_href: str = ""
     notice: str = ""
@@ -159,8 +196,9 @@ class UsState(rx.State):
     async def load(self):
         today = dt.date.today()
         with Session(ENGINE) as s:
-            events = lately(s, today)
+            events = lately(s, today, since=year_start(today))
         self.month = month_line(events, today)
+        self.year = year_grid(events, today)
         recent = [e for e in events if (today - e[0]).days < LATELY_DAYS]
         # The day is printed once, on its first row: a list, not a table.
         self.did = [{"day": f"{d:%a} {d.day} {d:%b}" if i == 0 or recent[i - 1][0] != d else "",
@@ -336,6 +374,11 @@ def _did(e: rx.Var) -> rx.Component:
     )
 
 
+def _year_cell(c: rx.Var) -> rx.Component:
+    return rx.el.span(c["text"], class_name=c["cls"], title=c["label"],
+                      aria_label=c["label"], style={"color": c["hue"]})
+
+
 def page() -> rx.Component:
     return page_shell(
         "Us", "/us",
@@ -364,5 +407,8 @@ def page() -> rx.Component:
             rx.text("Nothing in the last 30 days. Dates, dinners, games, questions and "
                     "finished books land here as they are marked done.", class_name="prose"),
         ),
+        rx.heading("This year", size="5", as_="h2", class_name="block-head", id="year"),
+        rx.el.div(rx.foreach(UsState.year, _year_cell), class_name="year-grid",
+                  role="table", aria_label="What you did together, month by month"),
         aside=rx.text("one at a time, together", size="1", style={"color": "var(--dim)"}),
     )
